@@ -25,7 +25,9 @@ export default function TeacherLayout({
   const [isMenuOpen, setIsMenuOpen] = useState(false);
 
   const isLoginPage = pathname === '/teacher/login';
-  const isExamDashboard = pathname.match(/^\/teacher\/exams\/[^/]+$/);
+  const isExamDashboard = Boolean(
+    pathname.match(/^\/teacher\/exams\/[^/]+$/) && pathname !== '/teacher/exams/new'
+  );
 
   const handleLogout = async () => {
     await fetch('/api/auth', {
@@ -57,7 +59,7 @@ export default function TeacherLayout({
   const pageInfo = getPageInfo(pathname);
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', height: '100dvh', overflow: 'hidden' }}>
+    <div className={isExamDashboard ? 'teacher-shell exam-dashboard-shell' : 'teacher-shell'}>
       {!isExamDashboard && (
         <header
           style={{
@@ -67,7 +69,8 @@ export default function TeacherLayout({
             padding: '0.45rem 1rem',
             borderBottom: '1px solid var(--border)',
             backgroundColor: 'var(--background)',
-            position: 'relative',
+            position: 'sticky',
+            top: 0,
             zIndex: 50,
             flexShrink: 0,
           }}
@@ -375,7 +378,7 @@ export default function TeacherLayout({
           </div>
         </header>
       )}
-      <main style={{ flex: 1, minHeight: 0, overflowY: isExamDashboard ? 'hidden' : 'auto', display: 'flex', flexDirection: 'column' }}>
+      <main className={isExamDashboard ? 'teacher-main exam-dashboard-main' : 'teacher-main'}>
         {children}
       </main>
     </div>

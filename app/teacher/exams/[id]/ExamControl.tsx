@@ -78,7 +78,7 @@ export function ExamControl({ exam, initialSubmissions, initialCheckins, classSt
   const lowest = scores.length ? Math.round(Math.min(...scores)) : 0;
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', height: '100%', maxHeight: '100%', minHeight: 0, padding: '0.5rem 1rem', gap: '0.5rem', boxSizing: 'border-box', overflow: 'hidden' }}>
+    <div className="exam-dashboard-container">
       
       {/* ── Single Unified Header (方案 A) ── */}
       <header style={{
@@ -465,10 +465,10 @@ export function ExamControl({ exam, initialSubmissions, initialCheckins, classSt
       </header>
 
       {/* ── Three Panels ── */}
-      <div className="flex flex-col lg:flex-row gap-4 flex-1 min-h-0" style={{ height: '100%', maxHeight: '100%', minHeight: 0, overflow: 'hidden' }}>
+      <div className="exam-dashboard-panels">
 
         {/* Panel 1: Stats */}
-        <div className="card custom-scrollbar" style={{ flex: 1, minWidth: '140px', height: '100%', maxHeight: '100%', minHeight: 0, display: 'flex', flexDirection: 'column', justifyContent: 'flex-start', padding: '1rem', overflowY: 'auto', overscrollBehavior: 'contain', WebkitOverflowScrolling: 'touch', boxSizing: 'border-box' }}>
+        <div className="card custom-scrollbar exam-dashboard-panel" style={{ flex: 1, minWidth: '140px', justifyContent: 'flex-start', overflowY: 'auto', overscrollBehavior: 'contain', WebkitOverflowScrolling: 'touch' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.75rem', flexShrink: 0 }}>
             <TrendingUp size={22} />
             <span style={{ fontWeight: 600, fontSize: '1.1rem' }}>成績總覽</span>
@@ -489,7 +489,7 @@ export function ExamControl({ exam, initialSubmissions, initialCheckins, classSt
         </div>
 
         {/* Panel 2: QR Code */}
-        <div className="card custom-scrollbar" style={{ flex: 3, minWidth: 0, height: '100%', maxHeight: '100%', minHeight: 0, display: 'flex', flexDirection: 'column', justifyContent: 'flex-start', padding: '1rem', overflowY: 'auto', overscrollBehavior: 'contain', WebkitOverflowScrolling: 'touch', boxSizing: 'border-box' }}>
+        <div className="card custom-scrollbar exam-dashboard-panel" style={{ flex: 3, justifyContent: 'flex-start', overflowY: 'auto', overscrollBehavior: 'contain', WebkitOverflowScrolling: 'touch' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.75rem', flexShrink: 0 }}>
             <QrCode size={22} />
             <span style={{ fontWeight: 600, fontSize: '1.1rem' }}>{qrLabel}</span>
@@ -510,7 +510,7 @@ export function ExamControl({ exam, initialSubmissions, initialCheckins, classSt
         </div>
 
         {/* Panel 3: Submissions / Checkins */}
-        <div className="card" style={{ flex: 4, minWidth: 0, height: '100%', maxHeight: '100%', minHeight: 0, display: 'flex', flexDirection: 'column', padding: '1rem', overflow: 'hidden', boxSizing: 'border-box' }}>
+        <div className="card exam-dashboard-panel" style={{ flex: 4, overflow: 'hidden' }}>
           <RealtimeStats
             examId={exam.id}
             submissions={submissions}
