@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
+import { deriveExamPhase, GRACE_PERIOD_MS } from '@/lib/examPhase';
 import { verifyToken } from '@/lib/auth';
 import { cookies } from 'next/headers';
 
@@ -48,17 +49,22 @@ export async function POST(
     // Verify exam exists
     const exam = await prisma.exam.findUnique({
       where: { id },
-      select: { id: true, totalQuestions: true, targetClass: true, deadline: true, lateDeadline: true, extraOpen: true }
+      select: {
+        id: true,
+        totalQuestions: true,
+        targetClass: true,
+        startTime: true,
+        deadline: true,
+        allowLateSubmission: true,
+        lateDeadline: true,
+        extraOpen: true,
+      },
     });
     if (!exam) return NextResponse.json({ error: '找不到考試' }, { status: 404 });
 
-    // Check if submission window is open
-    const now = new Date();
-    const deadline = exam.deadline ? new Date(exam.deadline) : null;
-    const lateDeadline = exam.lateDeadline ? new Date(exam.lateDeadline) : null;
-    const effectiveEnd = lateDeadline || deadline;
-
-    if (effectiveEnd && now > effectiveEnd && !exam.extraOpen) {
+    // Check if submission window is open using shared phase state machine
+    const { isExamEnded } = deriveExamPhase(exam, Date.now(), GRACE_PERIOD_MS);
+    if (isExamEnded) {
       return NextResponse.json({ error: '繳交時間已截止，無法領取答案卡' }, { status: 403 });
     }
 

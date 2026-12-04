@@ -151,7 +151,7 @@ export function GradeManager({ exams, classes }: { exams: any[], classes: any[] 
         <div style={{ display: 'flex', alignItems: 'flex-end', gap: '1rem', flexWrap: 'wrap' }}>
           {/* Search Input */}
           <div style={{ width: '260px' }}>
-            <label style={{ display: 'block', fontSize: '0.85rem', marginBottom: '0.45rem', opacity: 0.8, color: '#ffffff', fontWeight: 600 }}>
+            <label style={{ display: 'block', fontSize: '0.85rem', marginBottom: '0.45rem', opacity: 0.85, color: 'var(--foreground)', fontWeight: 600 }}>
               搜尋試卷名稱
             </label>
             <div 
@@ -159,7 +159,7 @@ export function GradeManager({ exams, classes }: { exams: any[], classes: any[] 
                 display: 'flex',
                 alignItems: 'center',
                 gap: '0.6rem',
-                backgroundColor: 'rgba(255, 255, 255, 0.05)',
+                backgroundColor: 'var(--secondary)',
                 border: '1px solid var(--border)',
                 borderRadius: '8px',
                 padding: '0.45rem 0.85rem',
@@ -167,7 +167,7 @@ export function GradeManager({ exams, classes }: { exams: any[], classes: any[] 
                 boxSizing: 'border-box',
               }}
             >
-              <Search size={16} style={{ color: '#94a3b8', flexShrink: 0 }} />
+              <Search size={16} style={{ color: 'var(--muted-foreground)', flexShrink: 0 }} />
               <input 
                 type="text" 
                 placeholder="輸入關鍵字..." 
@@ -175,7 +175,7 @@ export function GradeManager({ exams, classes }: { exams: any[], classes: any[] 
                   background: 'transparent',
                   border: 'none',
                   outline: 'none',
-                  color: '#ffffff',
+                  color: 'var(--foreground)',
                   fontSize: '0.88rem',
                   width: '100%',
                   padding: 0,
@@ -188,7 +188,7 @@ export function GradeManager({ exams, classes }: { exams: any[], classes: any[] 
           
           {/* Class Filter Select */}
           <div style={{ width: '180px' }}>
-            <label style={{ display: 'block', fontSize: '0.85rem', marginBottom: '0.45rem', opacity: 0.8, color: '#ffffff', fontWeight: 600 }}>
+            <label style={{ display: 'block', fontSize: '0.85rem', marginBottom: '0.45rem', opacity: 0.85, color: 'var(--foreground)', fontWeight: 600 }}>
               依班級篩選
             </label>
             <select 
@@ -197,19 +197,19 @@ export function GradeManager({ exams, classes }: { exams: any[], classes: any[] 
               style={{
                 width: '100%',
                 padding: '0.45rem 0.85rem',
-                backgroundColor: 'rgba(255, 255, 255, 0.05)',
+                backgroundColor: 'var(--secondary)',
                 border: '1px solid var(--border)',
                 borderRadius: '8px',
                 fontSize: '0.88rem',
-                color: '#ffffff',
+                color: 'var(--foreground)',
                 height: '38px',
                 boxSizing: 'border-box',
                 cursor: 'pointer',
               }}
             >
-              <option value="" style={{ background: '#0f172a', color: '#fff' }}>所有班級</option>
+              <option value="" style={{ background: 'var(--secondary)', color: 'var(--foreground)' }}>所有班級</option>
               {classes.map(cls => (
-                <option key={cls.id} value={cls.id} style={{ background: '#0f172a', color: '#fff' }}>{cls.name}</option>
+                <option key={cls.id} value={cls.id} style={{ background: 'var(--secondary)', color: 'var(--foreground)' }}>{cls.name}</option>
               ))}
             </select>
           </div>
@@ -229,9 +229,9 @@ export function GradeManager({ exams, classes }: { exams: any[], classes: any[] 
             fontWeight: 600,
             cursor: selectedExams.length > 0 ? 'pointer' : 'not-allowed',
             transition: 'all 0.15s ease',
-            backgroundColor: selectedExams.length > 0 ? '#3b82f6' : 'rgba(255, 255, 255, 0.08)',
-            color: selectedExams.length > 0 ? '#ffffff' : '#94a3b8',
-            border: selectedExams.length > 0 ? 'none' : '1px solid rgba(255, 255, 255, 0.1)',
+            backgroundColor: selectedExams.length > 0 ? 'var(--primary)' : 'var(--surface-pill)',
+            color: selectedExams.length > 0 ? '#ffffff' : 'var(--muted-foreground)',
+            border: selectedExams.length > 0 ? 'none' : '1px solid var(--border)',
             boxShadow: selectedExams.length > 0 ? '0 4px 14px rgba(59, 130, 246, 0.35)' : 'none',
             height: '38px',
             boxSizing: 'border-box',
@@ -244,7 +244,7 @@ export function GradeManager({ exams, classes }: { exams: any[], classes: any[] 
 
       {/* Table Header Tab */}
       <div className="flex items-center gap-4 text-sm font-medium mb-3 pl-1" style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-        <span style={{ color: '#60a5fa', fontWeight: 700 }}>全部試卷</span>
+        <span style={{ color: 'var(--primary-text)', fontWeight: 700 }}>全部試卷</span>
         <span className="opacity-60">共 {filteredExams.length} 份</span>
       </div>
 
@@ -265,17 +265,17 @@ export function GradeManager({ exams, classes }: { exams: any[], classes: any[] 
             gridTemplateColumns: '40px 2.5fr 1.2fr 1.2fr 1.2fr 40px', 
             gap: '0.75rem', 
             padding: '0.85rem 1.25rem', 
-            borderBottom: '1px solid rgba(255, 255, 255, 0.08)', 
+            borderBottom: '1px solid var(--border-subtle)', 
             fontSize: '0.85rem', 
             fontWeight: 600, 
-            opacity: 0.8, 
+            opacity: 0.85, 
             alignItems: 'center',
-            backgroundColor: 'rgba(255, 255, 255, 0.02)',
+            backgroundColor: 'var(--surface-subtle)',
           }}
         >
-          <button onClick={handleSelectAll} style={{ padding: '0.2rem', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+          <button onClick={handleSelectAll} style={{ padding: '0.2rem', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--foreground)' }}>
             {selectedExams.length === filteredExams.length && filteredExams.length > 0 ? (
-              <CheckSquare size={18} style={{ color: '#60a5fa' }} />
+              <CheckSquare size={18} style={{ color: 'var(--primary-text)' }} />
             ) : (
               <Square size={18} />
             )}
@@ -299,7 +299,7 @@ export function GradeManager({ exams, classes }: { exams: any[], classes: any[] 
         <div>
           {filteredExams.map(exam => {
             const pct = exam.totalExpected > 0 ? Math.round((exam.submitted / exam.totalExpected) * 100) : 0;
-            const pctColor = pct === 100 ? '#34d399' : pct === 0 ? '#94a3b8' : '#60a5fa';
+            const pctColor = pct === 100 ? 'var(--success-text)' : pct === 0 ? 'var(--muted-foreground)' : 'var(--primary-text)';
             return (
               <div 
                 key={exam.id} 
@@ -310,19 +310,19 @@ export function GradeManager({ exams, classes }: { exams: any[], classes: any[] 
                   padding: '0.9rem 1.25rem', 
                   alignItems: 'center', 
                   fontSize: '0.875rem', 
-                  borderBottom: '1px solid rgba(255, 255, 255, 0.05)', 
+                  borderBottom: '1px solid var(--border-subtle)', 
                   backgroundColor: selectedExams.includes(exam.id) ? 'rgba(59, 130, 246, 0.08)' : 'transparent', 
                   cursor: 'default', 
                   transition: 'background 0.15s' 
                 }}
-                onMouseEnter={e => (e.currentTarget.style.backgroundColor = selectedExams.includes(exam.id) ? 'rgba(59, 130, 246, 0.12)' : 'rgba(255,255,255,0.03)')}
+                onMouseEnter={e => (e.currentTarget.style.backgroundColor = selectedExams.includes(exam.id) ? 'rgba(59, 130, 246, 0.12)' : 'var(--surface-subtle)')}
                 onMouseLeave={e => (e.currentTarget.style.backgroundColor = selectedExams.includes(exam.id) ? 'rgba(59, 130, 246, 0.08)' : 'transparent')}
               >
-                <button onClick={(e) => toggleExam(exam.id, e)} style={{ padding: '0.2rem', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', color: selectedExams.includes(exam.id) ? '#60a5fa' : 'var(--foreground)' }}>
+                <button onClick={(e) => toggleExam(exam.id, e)} style={{ padding: '0.2rem', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', color: selectedExams.includes(exam.id) ? 'var(--primary-text)' : 'var(--foreground)' }}>
                   {selectedExams.includes(exam.id) ? <CheckSquare size={18} /> : <Square size={18} />}
                 </button>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', fontWeight: 600, fontSize: '0.95rem', cursor: 'pointer', color: '#ffffff' }} onClick={() => window.location.href = `/teacher/exams/${exam.id}`}>
-                  <FileText size={18} style={{ color: '#60a5fa', flexShrink: 0 }} />
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', fontWeight: 600, fontSize: '0.95rem', cursor: 'pointer', color: 'var(--foreground)' }} onClick={() => window.location.href = `/teacher/exams/${exam.id}`}>
+                  <FileText size={18} style={{ color: 'var(--primary-text)', flexShrink: 0 }} />
                   <span className="truncate">{exam.name}</span>
                 </div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', opacity: 0.75, fontSize: '0.85rem' }}>
@@ -338,7 +338,7 @@ export function GradeManager({ exams, classes }: { exams: any[], classes: any[] 
                     </span>
                   </span>
                 </div>
-                <div style={{ fontWeight: 600, color: exam.average !== null ? '#60a5fa' : 'var(--foreground)', opacity: exam.average !== null ? 1 : 0.4 }}>
+                <div style={{ fontWeight: 600, color: exam.average !== null ? 'var(--primary-text)' : 'var(--foreground)', opacity: exam.average !== null ? 1 : 0.4 }}>
                   {exam.average !== null ? `${exam.average.toFixed(1)} 分` : '—'}
                 </div>
                 <button style={{ padding: '0.25rem', opacity: 0.5, cursor: 'pointer' }} onMouseEnter={e => ((e.currentTarget as HTMLButtonElement).style.opacity='1')} onMouseLeave={e => ((e.currentTarget as HTMLButtonElement).style.opacity='0.5')}>

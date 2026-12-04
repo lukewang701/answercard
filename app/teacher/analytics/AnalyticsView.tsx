@@ -292,7 +292,7 @@ export default function AnalyticsView({ initialExams }: { initialExams: any[] })
 
       {/* Header & Controls */}
       <div className="flex justify-between items-center mb-6">
-        <h2 className="m-0 flex items-center gap-2" style={{ color: '#ffffff', fontSize: '1.35rem', fontWeight: 600 }}>
+        <h2 className="m-0 flex items-center gap-2" style={{ color: 'var(--foreground)', fontSize: '1.35rem', fontWeight: 600 }}>
           <BarChart2 className="text-primary" size={24} />
           {activeFolder ? (
             <>
@@ -300,7 +300,7 @@ export default function AnalyticsView({ initialExams }: { initialExams: any[] })
                 style={{
                   fontSize: 'inherit',
                   fontWeight: 'inherit',
-                  color: '#ffffff',
+                  color: 'var(--foreground)',
                   padding: 0,
                   cursor: 'pointer',
                   display: 'inline-flex',
@@ -311,11 +311,11 @@ export default function AnalyticsView({ initialExams }: { initialExams: any[] })
               >
                 所有資料夾
               </button>
-              <ChevronRight size={18} style={{ color: '#ffffff', opacity: 0.6 }} />
-              <span style={{ fontSize: 'inherit', fontWeight: 'inherit', color: '#ffffff' }}>{activeFolder}</span>
+              <ChevronRight size={18} style={{ color: 'var(--foreground)', opacity: 0.6 }} />
+              <span style={{ fontSize: 'inherit', fontWeight: 'inherit', color: 'var(--foreground)' }}>{activeFolder}</span>
             </>
           ) : (
-            <span style={{ fontSize: 'inherit', fontWeight: 'inherit', color: '#ffffff' }}>所有資料夾</span>
+            <span style={{ fontSize: 'inherit', fontWeight: 'inherit', color: 'var(--foreground)' }}>所有資料夾</span>
           )}
         </h2>
 
@@ -369,7 +369,7 @@ export default function AnalyticsView({ initialExams }: { initialExams: any[] })
                           borderRadius: '11px',
                           background: 'linear-gradient(135deg, rgba(59, 130, 246, 0.2) 0%, rgba(139, 92, 246, 0.15) 100%)',
                           border: '1px solid rgba(59, 130, 246, 0.25)',
-                          color: '#60a5fa',
+                          color: 'var(--primary-text)',
                           display: 'flex',
                           alignItems: 'center',
                           justifyContent: 'center',
@@ -380,10 +380,10 @@ export default function AnalyticsView({ initialExams }: { initialExams: any[] })
                         {groupBy === 'exam' ? <BarChart2 size={24} /> : <Users size={24} />}
                       </div>
                       <div className="flex-1 min-w-0">
-                        <h3 className="m-0 text-white font-bold truncate" style={{ fontSize: '1.25rem', letterSpacing: '-0.01em' }}>
+                        <h3 className="m-0 font-bold" style={{ fontSize: '1.25rem', letterSpacing: '-0.01em', lineHeight: 1.35, wordBreak: 'break-word', color: 'var(--foreground)' }}>
                           {group.key}
                         </h3>
-                        <p className="text-xs opacity-60 m-0 mt-0.5 truncate">
+                        <p className="text-xs opacity-60 m-0 mt-0.5">
                           {group.exams.length} 個{groupBy === 'exam' ? '班級' : '考試'} • {group.submissionsCount} 份繳交
                         </p>
                       </div>
@@ -391,9 +391,9 @@ export default function AnalyticsView({ initialExams }: { initialExams: any[] })
 
                     <span 
                       style={{
-                        backgroundColor: hasSubmissions ? 'rgba(59, 130, 246, 0.15)' : 'rgba(255, 255, 255, 0.06)',
-                        color: hasSubmissions ? '#60a5fa' : '#94a3b8',
-                        border: hasSubmissions ? '1px solid rgba(59, 130, 246, 0.3)' : '1px solid rgba(255, 255, 255, 0.1)',
+                        backgroundColor: hasSubmissions ? 'rgba(59, 130, 246, 0.14)' : 'var(--badge-bg)',
+                        color: hasSubmissions ? 'var(--primary-text)' : 'var(--muted-foreground)',
+                        border: hasSubmissions ? '1px solid rgba(59, 130, 246, 0.3)' : '1px solid var(--border)',
                         borderRadius: '9999px',
                         padding: '0.2rem 0.65rem',
                         fontSize: '0.78rem',
@@ -424,7 +424,7 @@ export default function AnalyticsView({ initialExams }: { initialExams: any[] })
                         }}
                       >
                         <div className="text-xs opacity-60 mb-0.5">平均</div>
-                        <div style={{ fontSize: '1.3rem', fontWeight: 800, color: '#60a5fa', letterSpacing: '-0.02em' }}>
+                        <div style={{ fontSize: '1.3rem', fontWeight: 800, color: 'var(--primary-text)', letterSpacing: '-0.02em' }}>
                           {group.avg}
                         </div>
                       </div>
@@ -439,7 +439,7 @@ export default function AnalyticsView({ initialExams }: { initialExams: any[] })
                         }}
                       >
                         <div className="text-xs opacity-60 mb-0.5">最高</div>
-                        <div style={{ fontSize: '1.3rem', fontWeight: 800, color: '#34d399', letterSpacing: '-0.02em' }}>
+                        <div style={{ fontSize: '1.3rem', fontWeight: 800, color: 'var(--success-text)', letterSpacing: '-0.02em' }}>
                           {group.max}
                         </div>
                       </div>
@@ -454,7 +454,7 @@ export default function AnalyticsView({ initialExams }: { initialExams: any[] })
                         }}
                       >
                         <div className="text-xs opacity-60 mb-0.5">最低</div>
-                        <div style={{ fontSize: '1.3rem', fontWeight: 800, color: '#f87171', letterSpacing: '-0.02em' }}>
+                        <div style={{ fontSize: '1.3rem', fontWeight: 800, color: 'var(--danger-text)', letterSpacing: '-0.02em' }}>
                           {group.min}
                         </div>
                       </div>
@@ -462,14 +462,14 @@ export default function AnalyticsView({ initialExams }: { initialExams: any[] })
                   ) : (
                     <div 
                       style={{
-                        backgroundColor: 'rgba(255, 255, 255, 0.03)',
-                        border: '1px dashed rgba(255, 255, 255, 0.12)',
+                        backgroundColor: 'var(--surface-subtle)',
+                        border: '1px dashed var(--border)',
                         borderRadius: '10px',
                         padding: '0.9rem',
                         textAlign: 'center',
                       }}
                     >
-                      <div className="text-xs opacity-50">尚未有學生繳卷 • 暫無統計數據</div>
+                      <div className="text-xs opacity-60">尚未有學生繳卷 • 暫無統計數據</div>
                     </div>
                   )}
                 </div>
@@ -477,13 +477,13 @@ export default function AnalyticsView({ initialExams }: { initialExams: any[] })
                 {/* Footer action link */}
                 <div 
                   className="pt-3 border-t flex items-center justify-between"
-                  style={{ borderColor: 'rgba(255, 255, 255, 0.08)' }}
+                  style={{ borderColor: 'var(--border-subtle)' }}
                 >
                   <span 
                     style={{
                       fontSize: '0.85rem',
                       fontWeight: 600,
-                      color: hasSubmissions ? '#60a5fa' : '#94a3b8',
+                      color: hasSubmissions ? 'var(--primary-text)' : 'var(--muted-foreground)',
                       display: 'inline-flex',
                       alignItems: 'center',
                       gap: '0.35rem',
@@ -513,7 +513,7 @@ export default function AnalyticsView({ initialExams }: { initialExams: any[] })
             {/* 1. Class Selection */}
             <div>
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.65rem' }}>
-                <div style={{ fontSize: '1.05rem', fontWeight: 700, color: '#ffffff' }}>
+                <div style={{ fontSize: '1.05rem', fontWeight: 700, color: 'var(--foreground)' }}>
                   選擇要合併分析的{groupBy === 'exam' ? '班級' : '考試'}：
                 </div>
                 <div style={{ display: 'flex', gap: '0.5rem' }}>
@@ -523,12 +523,12 @@ export default function AnalyticsView({ initialExams }: { initialExams: any[] })
                       padding: '0.2rem 0.65rem',
                       borderRadius: '6px',
                       fontSize: '0.8rem',
-                      backgroundColor: 'rgba(255,255,255,0.08)',
-                      color: '#ffffff',
+                      backgroundColor: 'var(--surface-pill)',
+                      color: 'var(--foreground)',
                       border: '1px solid var(--border)',
                       cursor: 'pointer',
                     }}
-                    className="hover:bg-white/15 transition-colors"
+                    className="transition-colors"
                   >
                     全選
                   </button>
@@ -538,12 +538,12 @@ export default function AnalyticsView({ initialExams }: { initialExams: any[] })
                       padding: '0.2rem 0.65rem',
                       borderRadius: '6px',
                       fontSize: '0.8rem',
-                      backgroundColor: 'rgba(255,255,255,0.08)',
-                      color: '#ffffff',
+                      backgroundColor: 'var(--surface-pill)',
+                      color: 'var(--foreground)',
                       border: '1px solid var(--border)',
                       cursor: 'pointer',
                     }}
-                    className="hover:bg-white/15 transition-colors"
+                    className="transition-colors"
                   >
                     清除
                   </button>
@@ -560,7 +560,7 @@ export default function AnalyticsView({ initialExams }: { initialExams: any[] })
                       gap: '0.35rem',
                       cursor: 'pointer',
                       fontSize: '1.05rem',
-                      color: '#ffffff',
+                      color: 'var(--foreground)',
                       userSelect: 'none',
                     }}
                   >
@@ -584,7 +584,7 @@ export default function AnalyticsView({ initialExams }: { initialExams: any[] })
 
             {/* 2. Student Performance Range Filter */}
             <div style={{ borderTop: '1px solid var(--border)', paddingTop: '1.1rem' }}>
-              <div style={{ fontSize: '1.05rem', fontWeight: 700, color: '#ffffff', marginBottom: '0.75rem' }}>
+              <div style={{ fontSize: '1.05rem', fontWeight: 700, color: 'var(--foreground)', marginBottom: '0.75rem' }}>
                 依學生表現篩選群體：
               </div>
 
@@ -606,14 +606,13 @@ export default function AnalyticsView({ initialExams }: { initialExams: any[] })
                         padding: '0.35rem 0.85rem',
                         borderRadius: '8px',
                         fontSize: '0.85rem',
-                        fontWeight: isActive ? 700 : 400,
-                        backgroundColor: isActive ? 'var(--primary)' : 'rgba(255,255,255,0.06)',
-                        color: '#ffffff',
+                        fontWeight: isActive ? 700 : 500,
+                        backgroundColor: isActive ? 'var(--primary)' : 'var(--surface-pill)',
+                        color: isActive ? '#ffffff' : 'var(--foreground)',
                         border: isActive ? '1px solid var(--primary)' : '1px solid var(--border)',
                         cursor: 'pointer',
                         transition: 'all 0.2s',
                       }}
-                      className={isActive ? '' : 'hover:bg-white/10'}
                     >
                       {preset.label}
                     </button>
@@ -684,9 +683,9 @@ export default function AnalyticsView({ initialExams }: { initialExams: any[] })
                 {/* Range Label & Realtime Student Count Hint */}
                 <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', marginTop: '0.5rem', gap: '0.5rem', fontSize: '0.88rem' }}>
                   <span style={{ color: 'var(--foreground)', opacity: 0.85 }}>
-                    目前區間：前 <strong style={{ color: '#ffffff' }}>{scoreRange[0]}%</strong> ~ 前 <strong style={{ color: '#ffffff' }}>{scoreRange[1]}%</strong>
+                    目前區間：前 <strong style={{ color: 'var(--foreground)' }}>{scoreRange[0]}%</strong> ~ 前 <strong style={{ color: 'var(--foreground)' }}>{scoreRange[1]}%</strong>
                   </span>
-                  <span style={{ color: '#34d399', fontWeight: 600 }}>
+                  <span style={{ color: 'var(--success-text)', fontWeight: 600 }}>
                     💡 符合資格 {filteredCount} 人 / 總應考 {totalStudentCount} 人
                     {filteredCount > 0 ? ` (成績分佈：${scoreMin} ~ ${scoreMax} 分)` : ''}
                   </span>
@@ -698,7 +697,7 @@ export default function AnalyticsView({ initialExams }: { initialExams: any[] })
             <div style={{ borderTop: '1px solid var(--border)', paddingTop: '1.1rem', display: 'flex', flexWrap: 'wrap', gap: '1.5rem', alignItems: 'center', justifyContent: 'space-between' }}>
               {/* Question Count Filter */}
               <div>
-                <div style={{ fontSize: '0.95rem', fontWeight: 600, color: '#ffffff', marginBottom: '0.5rem' }}>
+                <div style={{ fontSize: '0.95rem', fontWeight: 600, color: 'var(--foreground)', marginBottom: '0.5rem' }}>
                   依錯誤率篩選題數：
                 </div>
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.4rem' }}>
@@ -718,14 +717,13 @@ export default function AnalyticsView({ initialExams }: { initialExams: any[] })
                           padding: '0.35rem 0.8rem',
                           borderRadius: '6px',
                           fontSize: '0.85rem',
-                          fontWeight: isSelected ? 700 : 400,
-                          backgroundColor: isSelected ? 'var(--primary)' : 'rgba(255,255,255,0.06)',
-                          color: '#ffffff',
+                          fontWeight: isSelected ? 700 : 500,
+                          backgroundColor: isSelected ? 'var(--primary)' : 'var(--surface-pill)',
+                          color: isSelected ? '#ffffff' : 'var(--foreground)',
                           border: isSelected ? '1px solid var(--primary)' : '1px solid var(--border)',
                           cursor: 'pointer',
                           transition: 'all 0.2s',
                         }}
-                        className={isSelected ? '' : 'hover:bg-white/10'}
                       >
                         {opt.label}
                       </button>
@@ -736,7 +734,7 @@ export default function AnalyticsView({ initialExams }: { initialExams: any[] })
 
               {/* Sorting Order */}
               <div>
-                <div style={{ fontSize: '0.95rem', fontWeight: 600, color: '#ffffff', marginBottom: '0.5rem' }}>
+                <div style={{ fontSize: '0.95rem', fontWeight: 600, color: 'var(--foreground)', marginBottom: '0.5rem' }}>
                   目前篩選題目的排序方式：
                 </div>
                 <div style={{ display: 'flex', gap: '0.5rem' }}>
@@ -746,9 +744,9 @@ export default function AnalyticsView({ initialExams }: { initialExams: any[] })
                       padding: '0.35rem 0.85rem',
                       borderRadius: '6px',
                       fontSize: '0.85rem',
-                      fontWeight: sortBy === 'errorRate' ? 700 : 400,
-                      backgroundColor: sortBy === 'errorRate' ? 'var(--primary)' : 'rgba(255,255,255,0.06)',
-                      color: '#ffffff',
+                      fontWeight: sortBy === 'errorRate' ? 700 : 500,
+                      backgroundColor: sortBy === 'errorRate' ? 'var(--primary)' : 'var(--surface-pill)',
+                      color: sortBy === 'errorRate' ? '#ffffff' : 'var(--foreground)',
                       border: sortBy === 'errorRate' ? '1px solid var(--primary)' : '1px solid var(--border)',
                       cursor: 'pointer',
                       display: 'inline-flex',
@@ -756,7 +754,6 @@ export default function AnalyticsView({ initialExams }: { initialExams: any[] })
                       gap: '0.35rem',
                       transition: 'all 0.2s',
                     }}
-                    className={sortBy === 'errorRate' ? '' : 'hover:bg-white/10'}
                   >
                     依錯誤率高至低
                   </button>
@@ -766,9 +763,9 @@ export default function AnalyticsView({ initialExams }: { initialExams: any[] })
                       padding: '0.35rem 0.85rem',
                       borderRadius: '6px',
                       fontSize: '0.85rem',
-                      fontWeight: sortBy === 'questionNumber' ? 700 : 400,
-                      backgroundColor: sortBy === 'questionNumber' ? 'var(--primary)' : 'rgba(255,255,255,0.06)',
-                      color: '#ffffff',
+                      fontWeight: sortBy === 'questionNumber' ? 700 : 500,
+                      backgroundColor: sortBy === 'questionNumber' ? 'var(--primary)' : 'var(--surface-pill)',
+                      color: sortBy === 'questionNumber' ? '#ffffff' : 'var(--foreground)',
                       border: sortBy === 'questionNumber' ? '1px solid var(--primary)' : '1px solid var(--border)',
                       cursor: 'pointer',
                       display: 'inline-flex',
@@ -776,7 +773,6 @@ export default function AnalyticsView({ initialExams }: { initialExams: any[] })
                       gap: '0.35rem',
                       transition: 'all 0.2s',
                     }}
-                    className={sortBy === 'questionNumber' ? '' : 'hover:bg-white/10'}
                   >
                     依題號順序 (1~N)
                   </button>
@@ -789,7 +785,7 @@ export default function AnalyticsView({ initialExams }: { initialExams: any[] })
           {/* Item Analysis Table */}
           <div className="card">
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem', flexWrap: 'wrap', gap: '0.75rem' }}>
-              <h3 className="m-0 flex items-center gap-2" style={{ color: '#ffffff', fontSize: '1.15rem' }}>
+              <h3 className="m-0 flex items-center gap-2" style={{ color: 'var(--foreground)', fontSize: '1.15rem' }}>
                 <FileText size={20} className="text-primary" />
                 題目錯誤率分析表
                 <span className="text-xs font-normal opacity-60 ml-2">
@@ -809,7 +805,7 @@ export default function AnalyticsView({ initialExams }: { initialExams: any[] })
                   fontSize: '0.9rem',
                   fontWeight: 700,
                   backgroundColor: !itemAnalysis || itemAnalysis.length === 0 ? 'var(--border)' : 'var(--primary)',
-                  color: '#ffffff',
+                  color: !itemAnalysis || itemAnalysis.length === 0 ? 'var(--muted-foreground)' : '#ffffff',
                   cursor: !itemAnalysis || itemAnalysis.length === 0 ? 'not-allowed' : 'pointer',
                   boxShadow: !itemAnalysis || itemAnalysis.length === 0 ? 'none' : '0 2px 10px rgba(59, 130, 246, 0.4)',
                   transition: 'all 0.2s',
@@ -828,27 +824,27 @@ export default function AnalyticsView({ initialExams }: { initialExams: any[] })
                 <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.875rem' }}>
                   <thead>
                     <tr style={{ borderBottom: '2px solid var(--border)' }}>
-                      <th style={{ padding: '0.5rem 0.75rem', textAlign: 'left', opacity: 0.6, fontWeight: 600, whiteSpace: 'nowrap' }}>排名</th>
-                      <th style={{ padding: '0.5rem 0.75rem', textAlign: 'left', opacity: 0.6, fontWeight: 600, whiteSpace: 'nowrap' }}>題號</th>
-                      <th style={{ padding: '0.5rem 0.75rem', textAlign: 'center', opacity: 0.6, fontWeight: 600, whiteSpace: 'nowrap', minWidth: '120px' }}>錯誤率</th>
+                      <th style={{ padding: '0.5rem 0.75rem', textAlign: 'left', opacity: 0.75, fontWeight: 600, whiteSpace: 'nowrap' }}>排名</th>
+                      <th style={{ padding: '0.5rem 0.75rem', textAlign: 'left', opacity: 0.75, fontWeight: 600, whiteSpace: 'nowrap' }}>題號</th>
+                      <th style={{ padding: '0.5rem 0.75rem', textAlign: 'center', opacity: 0.75, fontWeight: 600, whiteSpace: 'nowrap', minWidth: '120px' }}>錯誤率</th>
                       {['A', 'B', 'C', 'D', 'E'].map(opt => (
-                        <th key={opt} style={{ padding: '0.5rem 0.75rem', textAlign: 'center', opacity: 0.6, fontWeight: 600, minWidth: '64px' }}>{opt}</th>
+                        <th key={opt} style={{ padding: '0.5rem 0.75rem', textAlign: 'center', opacity: 0.75, fontWeight: 600, minWidth: '64px' }}>{opt}</th>
                       ))}
-                      <th style={{ padding: '0.5rem 0.75rem', textAlign: 'center', opacity: 0.6, fontWeight: 600, whiteSpace: 'nowrap' }}>未作答</th>
+                      <th style={{ padding: '0.5rem 0.75rem', textAlign: 'center', opacity: 0.75, fontWeight: 600, whiteSpace: 'nowrap' }}>未作答</th>
                     </tr>
                   </thead>
                   <tbody>
                     {itemAnalysis?.map((stat, idx) => {
-                      const rowBg = idx % 2 === 0 ? 'transparent' : 'rgba(255,255,255,0.02)';
+                      const rowBg = idx % 2 === 0 ? 'transparent' : 'var(--surface-subtle)';
                       const isTop3 = stat.rank <= 3;
                       return (
-                        <tr key={stat.number} style={{ backgroundColor: rowBg, borderBottom: '1px solid var(--border)' }}>
+                        <tr key={stat.number} style={{ backgroundColor: rowBg, borderBottom: '1px solid var(--border-subtle)' }}>
                           {/* Rank */}
                           <td style={{ padding: '0.6rem 0.75rem' }}>
                             <span style={{
                               display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
                               width: '1.75rem', height: '1.75rem', borderRadius: '50%', fontSize: '0.75rem', fontWeight: 700,
-                              background: isTop3 ? 'var(--danger)' : 'var(--secondary)',
+                              background: isTop3 ? 'var(--danger)' : 'var(--surface-pill)',
                               color: isTop3 ? 'white' : 'var(--foreground)'
                             }}>#{stat.rank}</span>
                           </td>
@@ -857,7 +853,7 @@ export default function AnalyticsView({ initialExams }: { initialExams: any[] })
                           {/* Error Rate Bar */}
                           <td style={{ padding: '0.6rem 0.75rem', textAlign: 'center' }}>
                             <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', justifyContent: 'center' }}>
-                              <div style={{ flex: 1, height: '8px', borderRadius: '4px', background: 'var(--secondary)', overflow: 'hidden', minWidth: '60px' }}>
+                              <div style={{ flex: 1, height: '8px', borderRadius: '4px', background: 'var(--surface-pill)', overflow: 'hidden', minWidth: '60px' }}>
                                 <div style={{ height: '100%', borderRadius: '4px', width: `${stat.errorRate}%`, background: isTop3 ? 'var(--danger)' : 'var(--warning)', transition: 'width 0.4s' }} />
                               </div>
                               <span style={{ fontWeight: 700, color: isTop3 ? 'var(--danger)' : 'var(--warning)', minWidth: '3rem', textAlign: 'center' }}>
@@ -881,7 +877,7 @@ export default function AnalyticsView({ initialExams }: { initialExams: any[] })
                                   <span style={{ fontWeight: 700, fontSize: '0.8rem', color: isCorrect ? 'var(--success)' : pct > 30 ? 'var(--danger)' : 'var(--foreground)' }}>
                                     {pct}%
                                   </span>
-                                  <div style={{ width: '36px', height: '5px', borderRadius: '3px', background: 'var(--secondary)', overflow: 'hidden' }}>
+                                  <div style={{ width: '36px', height: '5px', borderRadius: '3px', background: 'var(--surface-pill)', overflow: 'hidden' }}>
                                     <div style={{ height: '100%', width: `${pct}%`, borderRadius: '3px', background: isCorrect ? 'var(--success)' : pct > 30 ? 'var(--danger)' : 'var(--border)' }} />
                                   </div>
                                 </div>
@@ -918,6 +914,7 @@ export default function AnalyticsView({ initialExams }: { initialExams: any[] })
             inset: 0,
             zIndex: 9999,
             backgroundColor: '#0a101d',
+            color: '#f8fafc',
             display: 'flex',
             flexDirection: 'column',
             padding: '1.25rem 2.5rem',
@@ -949,14 +946,14 @@ export default function AnalyticsView({ initialExams }: { initialExams: any[] })
                 <span style={{ color: '#ffffff', fontWeight: 700, fontSize: '1.15rem' }}>
                   {activeFolder}
                 </span>
-                <span style={{ color: 'var(--foreground)', opacity: 0.7, fontSize: '0.85rem' }}>
+                <span style={{ color: '#cbd5e1', opacity: 0.8, fontSize: '0.85rem' }}>
                   (分析群體：{scoreRange[0] === 0 && scoreRange[1] === 100 ? '全體學生' : `前 ${scoreRange[0]}% ~ ${scoreRange[1]}%`}，共 {filteredCount} 人)
                 </span>
               </div>
 
               <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
-                <span style={{ fontSize: '1rem', fontWeight: 600, color: 'var(--foreground)' }}>
-                  進度：第 <strong style={{ color: 'var(--primary)' }}>{currentSlideIdx + 1}</strong> / {itemAnalysis.length} 題
+                <span style={{ fontSize: '1rem', fontWeight: 600, color: '#f8fafc' }}>
+                  進度：第 <strong style={{ color: '#60a5fa' }}>{currentSlideIdx + 1}</strong> / {itemAnalysis.length} 題
                 </span>
                 <button
                   onClick={() => setIsPresentationMode(false)}
@@ -995,7 +992,7 @@ export default function AnalyticsView({ initialExams }: { initialExams: any[] })
               {/* Question Header Card */}
               <div style={{
                 backgroundColor: 'rgba(255,255,255,0.03)',
-                border: '1px solid var(--border)',
+                border: '1px solid rgba(255,255,255,0.12)',
                 borderRadius: '12px',
                 padding: '1.25rem 1.75rem',
                 marginBottom: '1.25rem',
@@ -1024,27 +1021,27 @@ export default function AnalyticsView({ initialExams }: { initialExams: any[] })
 
                 <div style={{ display: 'flex', alignItems: 'center', gap: '1.5rem' }}>
                   <div style={{ textAlign: 'center' }}>
-                    <div style={{ fontSize: '0.8rem', opacity: 0.6, marginBottom: '2px' }}>全班錯誤率</div>
+                    <div style={{ fontSize: '0.8rem', color: '#94a3b8', marginBottom: '2px' }}>全班錯誤率</div>
                     <div style={{
                       fontSize: '2rem',
                       fontWeight: 800,
-                      color: currentQ.errorRate >= 50 ? 'var(--danger)' : currentQ.errorRate >= 25 ? 'var(--warning)' : 'var(--success)',
+                      color: currentQ.errorRate >= 50 ? '#f87171' : currentQ.errorRate >= 25 ? '#fbbf24' : '#34d399',
                     }}>
                       {Math.round(currentQ.errorRate)}%
                     </div>
                   </div>
                   <div style={{ textAlign: 'center' }}>
-                    <div style={{ fontSize: '0.8rem', opacity: 0.6, marginBottom: '2px' }}>錯誤率排名</div>
+                    <div style={{ fontSize: '0.8rem', color: '#94a3b8', marginBottom: '2px' }}>錯誤率排名</div>
                     <div style={{
                       fontSize: '1.6rem',
                       fontWeight: 700,
-                      color: currentQ.rank <= 3 ? 'var(--danger)' : '#ffffff',
+                      color: currentQ.rank <= 3 ? '#f87171' : '#ffffff',
                     }}>
                       #{currentQ.rank}
                     </div>
                   </div>
-                  <div style={{ textAlign: 'right', borderLeft: '1px solid var(--border)', paddingLeft: '1.25rem' }}>
-                    <div style={{ fontSize: '0.85rem', opacity: 0.75 }}>總作答：<strong style={{ color: '#ffffff' }}>{currentQ.totalAnswers}</strong> 人</div>
+                  <div style={{ textAlign: 'right', borderLeft: '1px solid rgba(255,255,255,0.14)', paddingLeft: '1.25rem' }}>
+                    <div style={{ fontSize: '0.85rem', color: '#cbd5e1' }}>總作答：<strong style={{ color: '#ffffff' }}>{currentQ.totalAnswers}</strong> 人</div>
                     <div style={{ fontSize: '0.85rem', color: '#f87171' }}>答錯：<strong>{currentQ.wrongCount}</strong> 人</div>
                     <div style={{ fontSize: '0.85rem', color: '#34d399' }}>答對：<strong>{currentQ.totalAnswers - currentQ.wrongCount}</strong> 人</div>
                   </div>
@@ -1054,14 +1051,14 @@ export default function AnalyticsView({ initialExams }: { initialExams: any[] })
               {/* Big Option Distribution Bars */}
               <div style={{
                 backgroundColor: 'rgba(255,255,255,0.02)',
-                border: '1px solid var(--border)',
+                border: '1px solid rgba(255,255,255,0.12)',
                 borderRadius: '12px',
                 padding: '1.25rem 1.75rem',
                 display: 'flex',
                 flexDirection: 'column',
                 gap: '0.85rem',
               }}>
-                <div style={{ fontSize: '0.95rem', fontWeight: 600, color: 'var(--foreground)', opacity: 0.8, marginBottom: '0.25rem' }}>
+                <div style={{ fontSize: '0.95rem', fontWeight: 600, color: '#cbd5e1', marginBottom: '0.25rem' }}>
                   各選項作答分佈：
                 </div>
 
@@ -1085,7 +1082,7 @@ export default function AnalyticsView({ initialExams }: { initialExams: any[] })
                         fontWeight: 800,
                         flexShrink: 0,
                         backgroundColor: isCorrect ? 'var(--success)' : isTrap ? 'var(--danger)' : 'rgba(255,255,255,0.08)',
-                        color: isCorrect || isTrap ? '#ffffff' : 'var(--foreground)',
+                        color: '#ffffff',
                       }}>
                         {opt === '未作答' ? '—' : opt}
                       </div>
@@ -1187,7 +1184,7 @@ export default function AnalyticsView({ initialExams }: { initialExams: any[] })
                     fontWeight: 700,
                     backgroundColor: currentSlideIdx === 0 ? 'rgba(255,255,255,0.05)' : 'rgba(255,255,255,0.12)',
                     color: currentSlideIdx === 0 ? 'rgba(255,255,255,0.3)' : '#ffffff',
-                    border: '1px solid var(--border)',
+                    border: '1px solid rgba(255,255,255,0.15)',
                     cursor: currentSlideIdx === 0 ? 'not-allowed' : 'pointer',
                     transition: 'all 0.2s',
                   }}
@@ -1200,7 +1197,7 @@ export default function AnalyticsView({ initialExams }: { initialExams: any[] })
                   <div style={{ fontSize: '1.05rem', fontWeight: 700, color: '#ffffff' }}>
                     第 {currentSlideIdx + 1} 題 / 共 {itemAnalysis.length} 題
                   </div>
-                  <div style={{ fontSize: '0.75rem', opacity: 0.5, marginTop: '2px' }}>
+                  <div style={{ fontSize: '0.75rem', color: '#94a3b8', marginTop: '2px' }}>
                     可使用鍵盤 ← / → 或無線簡報筆切換
                   </div>
                 </div>
@@ -1236,7 +1233,7 @@ export default function AnalyticsView({ initialExams }: { initialExams: any[] })
                 overflowX: 'auto',
                 padding: '0.35rem 0',
               }}>
-                <span style={{ fontSize: '0.8rem', opacity: 0.6, flexShrink: 0, marginRight: '0.25rem' }}>
+                <span style={{ fontSize: '0.8rem', color: '#94a3b8', flexShrink: 0, marginRight: '0.25rem' }}>
                   快速跳題：
                 </span>
                 {itemAnalysis.map((q, idx) => {
@@ -1252,8 +1249,8 @@ export default function AnalyticsView({ initialExams }: { initialExams: any[] })
                         fontSize: '0.8rem',
                         fontWeight: isCurrent ? 700 : 500,
                         backgroundColor: isCurrent ? 'var(--primary)' : 'rgba(255,255,255,0.06)',
-                        color: isCurrent ? '#ffffff' : 'var(--foreground)',
-                        border: isCurrent ? '1px solid var(--primary)' : '1px solid var(--border)',
+                        color: '#ffffff',
+                        border: isCurrent ? '1px solid var(--primary)' : '1px solid rgba(255,255,255,0.14)',
                         cursor: 'pointer',
                         transition: 'all 0.15s',
                       }}

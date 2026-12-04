@@ -28,7 +28,7 @@ export default async function TeacherDashboard() {
     <div className="container py-8 max-w-6xl">
       <div className="flex justify-between items-center mb-6">
         <div>
-          <h2 className="text-2xl font-bold m-0 text-white" style={{ letterSpacing: '-0.02em' }}>試卷管理</h2>
+          <h2 className="text-2xl font-bold m-0" style={{ letterSpacing: '-0.02em', color: 'var(--foreground)' }}>試卷管理</h2>
           <p className="text-xs opacity-60 m-0 mt-1">建立試卷、派發答題連結與管理收卷進度</p>
         </div>
         <Link 

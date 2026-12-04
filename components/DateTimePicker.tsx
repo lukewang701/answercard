@@ -155,7 +155,8 @@ export function DateTimePicker({ label, value, onChange, icon, large = false }: 
           }}
         >
           <div style={{
-            background: 'var(--card, #1e293b)',
+            background: 'var(--card)',
+            color: 'var(--foreground)',
             border: '1px solid var(--border)',
             borderRadius: '16px',
             padding: '1.75rem',
@@ -216,7 +217,7 @@ export function DateTimePicker({ label, value, onChange, icon, large = false }: 
             </div>
 
             {/* Preview */}
-            <div style={{ background: 'var(--primary)', borderRadius: '8px', padding: '0.6rem 1rem', marginBottom: '1.25rem', textAlign: 'center', fontWeight: 700, fontSize: '1.1rem', letterSpacing: '0.05em' }}>
+            <div style={{ background: 'var(--primary)', color: '#ffffff', borderRadius: '8px', padding: '0.6rem 1rem', marginBottom: '1.25rem', textAlign: 'center', fontWeight: 700, fontSize: '1.1rem', letterSpacing: '0.05em' }}>
               {year}/{pad(month)}/{pad(Math.min(day, daysInMonth(year, month)))} {pad(hour)}:{pad(minute)}
             </div>
 

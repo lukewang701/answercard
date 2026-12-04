@@ -462,7 +462,7 @@ function ClassManagementContent() {
                         height: '42px',
                         borderRadius: '10px',
                         backgroundColor: 'rgba(59, 130, 246, 0.12)',
-                        color: '#60a5fa',
+                        color: 'var(--primary-text)',
                         display: 'flex',
                         alignItems: 'center',
                         justifyContent: 'center',
@@ -473,7 +473,7 @@ function ClassManagementContent() {
                       <Users size={22} />
                     </div>
                     <div>
-                      <h3 className="m-0 text-white font-bold" style={{ fontSize: '1.25rem', letterSpacing: '-0.01em' }}>
+                      <h3 className="m-0 font-bold" style={{ fontSize: '1.25rem', letterSpacing: '-0.01em', color: 'var(--foreground)' }}>
                         {cls.name}
                       </h3>
                       <p className="text-xs opacity-60 m-0 mt-0.5">
@@ -483,8 +483,8 @@ function ClassManagementContent() {
                   </div>
                   <span 
                     style={{
-                      backgroundColor: 'rgba(59, 130, 246, 0.15)',
-                      color: '#60a5fa',
+                      backgroundColor: 'rgba(59, 130, 246, 0.14)',
+                      color: 'var(--primary-text)',
                       border: '1px solid rgba(59, 130, 246, 0.3)',
                       borderRadius: '9999px',
                       padding: '0.25rem 0.75rem',
@@ -505,27 +505,26 @@ function ClassManagementContent() {
 
                 <div 
                   style={{
-                    backgroundColor: 'rgba(255, 255, 255, 0.03)',
-                    border: '1px solid rgba(255, 255, 255, 0.06)',
+                    backgroundColor: 'var(--surface-subtle)',
+                    border: '1px solid var(--border-subtle)',
                     borderRadius: '8px',
                     padding: '0.6rem 0.75rem',
                     fontSize: '0.82rem',
                     color: 'var(--foreground)',
-                    opacity: 0.8,
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'space-between',
                   }}
                 >
-                  <span>名冊建置狀態</span>
-                  <span className="font-semibold text-emerald-400">已就緒 ({cls._count.students} 人)</span>
+                  <span style={{ opacity: 0.75 }}>名冊建置狀態</span>
+                  <span style={{ fontWeight: 600, color: 'var(--success-text)' }}>已就緒 ({cls._count.students} 人)</span>
                 </div>
               </div>
 
               {/* Action Buttons: Always visible */}
               <div 
                 className="flex items-center justify-between border-t border-border pt-3 mt-1"
-                style={{ borderColor: 'rgba(255, 255, 255, 0.08)' }}
+                style={{ borderColor: 'var(--border-subtle)' }}
               >
                 <div className="flex items-center gap-2">
                   <button 
@@ -538,8 +537,8 @@ function ClassManagementContent() {
                       borderRadius: '7px',
                       fontSize: '0.82rem',
                       fontWeight: 600,
-                      backgroundColor: 'rgba(59, 130, 246, 0.15)',
-                      color: '#60a5fa',
+                      backgroundColor: 'rgba(59, 130, 246, 0.14)',
+                      color: 'var(--primary-text)',
                       border: '1px solid rgba(59, 130, 246, 0.3)',
                       cursor: 'pointer',
                       transition: 'all 0.15s ease',
@@ -559,13 +558,12 @@ function ClassManagementContent() {
                       padding: '0.4rem 0.65rem',
                       borderRadius: '7px',
                       fontSize: '0.82rem',
-                      backgroundColor: 'rgba(255, 255, 255, 0.06)',
-                      color: '#e2e8f0',
-                      border: '1px solid rgba(255, 255, 255, 0.12)',
+                      backgroundColor: 'var(--surface-pill)',
+                      color: 'var(--foreground)',
+                      border: '1px solid var(--border)',
                       cursor: 'pointer',
                       transition: 'all 0.15s ease',
                     }}
-                    className="hover:bg-white/10"
                     title="匯出此班級名單 Excel"
                   >
                     <Download size={14} />
@@ -578,8 +576,8 @@ function ClassManagementContent() {
                   style={{
                     padding: '0.4rem',
                     borderRadius: '7px',
-                    color: '#f87171',
-                    opacity: 0.7,
+                    color: 'var(--danger-text)',
+                    opacity: 0.75,
                     cursor: 'pointer',
                     transition: 'all 0.15s ease',
                   }}

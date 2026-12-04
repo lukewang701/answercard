@@ -14,7 +14,7 @@ export async function GET(
     select: { startTime: true, deadline: true, allowLateSubmission: true, lateDeadline: true, extraOpen: true, lateMarkEnabled: true }
   });
   if (!exam) return NextResponse.json({ error: 'Not found' }, { status: 404 });
-  return NextResponse.json(exam);
+  return NextResponse.json({ ...exam, serverTime: new Date().toISOString() });
 }
 
 // PATCH: update exam deadline / lateDeadline / extraOpen / lateMarkEnabled

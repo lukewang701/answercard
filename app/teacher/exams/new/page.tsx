@@ -426,7 +426,7 @@ export default function NewExamPage() {
             style={{ borderBottomColor: openSections.keyboard ? 'var(--border)' : 'transparent' }}
             onClick={() => toggleSection('keyboard')}
           >
-            <h2 className="m-0 text-lg text-white">鍵盤快速輸入答案</h2>
+            <h2 className="m-0 text-lg text-foreground">鍵盤快速輸入答案</h2>
             <span className="text-foreground/50">{openSections.keyboard ? '▼' : '▶'}</span>
           </button>
           
@@ -549,7 +549,7 @@ export default function NewExamPage() {
             style={{ borderBottomColor: openSections.scan ? 'var(--border)' : 'transparent' }}
             onClick={() => toggleSection('scan')}
           >
-            <h2 className="m-0 text-lg flex items-center gap-2 text-white">
+            <h2 className="m-0 text-lg flex items-center gap-2 text-foreground">
               <Camera size={20} className="text-success" />
               掃描標準答案卡建立答案
             </h2>

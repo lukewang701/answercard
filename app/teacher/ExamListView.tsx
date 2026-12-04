@@ -184,7 +184,7 @@ export default function ExamListView({ initialExams }: { initialExams: any[] }) 
                           borderRadius: '11px',
                           background: 'linear-gradient(135deg, rgba(59, 130, 246, 0.2) 0%, rgba(37, 99, 235, 0.1) 100%)',
                           border: '1px solid rgba(59, 130, 246, 0.25)',
-                          color: '#60a5fa',
+                          color: 'var(--primary-text)',
                           display: 'flex',
                           alignItems: 'center',
                           justifyContent: 'center',
@@ -195,10 +195,10 @@ export default function ExamListView({ initialExams }: { initialExams: any[] }) 
                         {groupBy === 'exam' ? <Folder size={24} /> : <Users size={24} />}
                       </div>
                       <div className="flex-1 min-w-0">
-                        <h3 className="m-0 text-white font-bold truncate" style={{ fontSize: '1.25rem', letterSpacing: '-0.01em' }}>
+                        <h3 className="m-0 font-bold" style={{ fontSize: '1.25rem', letterSpacing: '-0.01em', lineHeight: 1.35, wordBreak: 'break-word', color: 'var(--foreground)' }}>
                           {group.key}
                         </h3>
-                        <p className="text-xs opacity-60 m-0 mt-0.5 truncate">
+                        <p className="text-xs opacity-60 m-0 mt-0.5">
                           {groupBy === 'exam' ? `分群管理 • ${group.exams.length} 個班級` : `考卷分組 • ${group.exams.length} 份試卷`}
                         </p>
                       </div>
@@ -206,9 +206,9 @@ export default function ExamListView({ initialExams }: { initialExams: any[] }) 
                     
                     <span 
                       style={{
-                        backgroundColor: 'rgba(255, 255, 255, 0.06)',
-                        color: '#cbd5e1',
-                        border: '1px solid rgba(255, 255, 255, 0.1)',
+                        backgroundColor: 'var(--badge-bg)',
+                        color: 'var(--badge-text)',
+                        border: '1px solid var(--border)',
                         borderRadius: '9999px',
                         padding: '0.2rem 0.65rem',
                         fontSize: '0.78rem',
@@ -229,8 +229,8 @@ export default function ExamListView({ initialExams }: { initialExams: any[] }) 
                   {/* Submission Stat Box */}
                   <div 
                     style={{
-                      backgroundColor: 'rgba(255, 255, 255, 0.03)',
-                      border: '1px solid rgba(255, 255, 255, 0.06)',
+                      backgroundColor: 'var(--surface-subtle)',
+                      border: '1px solid var(--border-subtle)',
                       borderRadius: '10px',
                       padding: '0.75rem 1rem',
                       display: 'flex',
@@ -240,7 +240,7 @@ export default function ExamListView({ initialExams }: { initialExams: any[] }) 
                   >
                     <div>
                       <div className="text-xs opacity-60">總收卷數</div>
-                      <div className="text-sm font-medium mt-0.5" style={{ color: hasSubmissions ? '#34d399' : '#94a3b8' }}>
+                      <div className="text-sm font-medium mt-0.5" style={{ color: hasSubmissions ? 'var(--success-text)' : 'var(--muted-foreground)' }}>
                         {hasSubmissions ? `${group.submissionsCount} 份已繳交` : '尚未有學生繳卷'}
                       </div>
                     </div>
@@ -248,7 +248,7 @@ export default function ExamListView({ initialExams }: { initialExams: any[] }) 
                       style={{
                         fontSize: '1.5rem',
                         fontWeight: 800,
-                        color: hasSubmissions ? '#34d399' : '#64748b',
+                        color: hasSubmissions ? 'var(--success-text)' : 'var(--muted-foreground)',
                         letterSpacing: '-0.02em',
                       }}
                     >
@@ -260,13 +260,13 @@ export default function ExamListView({ initialExams }: { initialExams: any[] }) 
                 {/* Bottom Row: Enter Folder Button + Safe Delete */}
                 <div 
                   className="pt-3 border-t flex items-center justify-between"
-                  style={{ borderColor: 'rgba(255, 255, 255, 0.08)' }}
+                  style={{ borderColor: 'var(--border-subtle)' }}
                 >
                   <span 
                     style={{
                       fontSize: '0.85rem',
                       fontWeight: 600,
-                      color: '#60a5fa',
+                      color: 'var(--primary-text)',
                       display: 'inline-flex',
                       alignItems: 'center',
                       gap: '0.35rem',
@@ -281,8 +281,8 @@ export default function ExamListView({ initialExams }: { initialExams: any[] }) 
                     style={{
                       padding: '0.35rem 0.5rem',
                       borderRadius: '7px',
-                      color: '#f87171',
-                      opacity: 0.6,
+                      color: 'var(--danger-text)',
+                      opacity: 0.75,
                       cursor: 'pointer',
                       transition: 'all 0.15s ease',
                       border: 'none',
@@ -322,50 +322,41 @@ export default function ExamListView({ initialExams }: { initialExams: any[] }) 
             return (
             <div key={exam.id} className="card flex flex-col" style={{ padding: '1.25rem', gap: '0', background: 'var(--secondary)' }}>
 
-              {/* ── Row 1: Name | Share Code ── */}
-              <div style={{ display: 'flex', alignItems: 'center', gap: '1rem', marginBottom: '1.25rem', paddingBottom: '1.25rem', borderBottom: '1px solid var(--border)', flexWrap: 'wrap' }}>
-                {/* Name side */}
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flex: 1, minWidth: '150px' }}>
-                  <div style={{ width: '2.5rem', height: '2.5rem', borderRadius: '50%', flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'rgba(59,130,246,0.12)', color: 'var(--primary)' }}>
-                    <ClipboardList size={20} />
-                  </div>
-                  <h3 className="text-foreground m-0 truncate" style={{ fontSize: '1.1rem', fontWeight: 700 }}>{exam.name}</h3>
+              {/* ── Row 1: Full-width Exam Title ── */}
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', marginBottom: '1rem', paddingBottom: '1rem', borderBottom: '1px solid var(--border)' }}>
+                <div style={{ width: '2.5rem', height: '2.5rem', borderRadius: '50%', flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'rgba(59,130,246,0.12)', color: 'var(--primary)' }}>
+                  <ClipboardList size={20} />
                 </div>
-
-                {/* Divider */}
-                <div className="hidden sm:block" style={{ width: '1px', height: '2.5rem', background: 'var(--border)', flexShrink: 0 }} />
-
-                {/* Share code side */}
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flexShrink: 0 }}>
-                  <div style={{ width: '2.5rem', height: '2.5rem', borderRadius: '50%', flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'rgba(59,130,246,0.12)', color: 'var(--primary)' }}>
-                    <Key size={18} />
-                  </div>
-                  <div style={{ display: 'flex', flexDirection: 'column' }}>
-                    <span style={{ fontSize: '0.72rem', opacity: 0.6, lineHeight: 1 }}>代碼</span>
-                    <span style={{ fontWeight: 800, fontSize: '1.2rem', letterSpacing: '0.08em', lineHeight: 1.3 }}>{exam.shareCode}</span>
-                  </div>
-                </div>
+                <h3 className="text-foreground m-0" style={{ fontSize: '1.1rem', fontWeight: 700, lineHeight: 1.35, wordBreak: 'break-word', flex: 1, minWidth: 0 }}>
+                  {exam.name}
+                </h3>
               </div>
 
-              {/* ── Row 2: Date | Questions ── */}
-              <div style={{ display: 'flex', gap: '1.25rem', marginBottom: '1.25rem', flexWrap: 'wrap' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flex: 1, minWidth: '100px' }}>
-                  <div>
-                    <div style={{ fontSize: '0.72rem', opacity: 0.6, marginBottom: '0.1rem' }}>日期</div>
-                    <div style={{ fontWeight: 700, fontSize: '1.1rem' }}>{new Date(exam.date).toLocaleDateString('zh-TW')}</div>
+              {/* ── Row 2: Share Code | Date | Questions ── */}
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.75rem 1rem', marginBottom: '1.25rem', flexWrap: 'wrap' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.55rem' }}>
+                  <div style={{ width: '2rem', height: '2rem', borderRadius: '50%', flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'rgba(59,130,246,0.12)', color: 'var(--primary)' }}>
+                    <Key size={15} />
+                  </div>
+                  <div style={{ display: 'flex', flexDirection: 'column' }}>
+                    <span style={{ fontSize: '0.72rem', opacity: 0.6, lineHeight: 1.1 }}>代碼</span>
+                    <span style={{ fontWeight: 800, fontSize: '1.05rem', letterSpacing: '0.06em', lineHeight: 1.3 }}>{exam.shareCode}</span>
                   </div>
                 </div>
 
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flex: 1, minWidth: '100px' }}>
-                  <div>
-                    <div style={{ fontSize: '0.72rem', opacity: 0.6, marginBottom: '0.1rem' }}>題目數</div>
-                    <div style={{ fontWeight: 700, fontSize: '1.1rem' }}>共 {exam.totalQuestions} 題</div>
-                  </div>
+                <div>
+                  <div style={{ fontSize: '0.72rem', opacity: 0.6, marginBottom: '0.1rem' }}>日期</div>
+                  <div style={{ fontWeight: 700, fontSize: '1.05rem', lineHeight: 1.3 }}>{new Date(exam.date).toLocaleDateString('zh-TW')}</div>
+                </div>
+
+                <div>
+                  <div style={{ fontSize: '0.72rem', opacity: 0.6, marginBottom: '0.1rem' }}>題目數</div>
+                  <div style={{ fontWeight: 700, fontSize: '1.05rem', lineHeight: 1.3 }}>共 {exam.totalQuestions} 題</div>
                 </div>
               </div>
 
               {/* ── Row 3: Stats ── */}
-              <div style={{ display: 'flex', borderRadius: '12px', marginBottom: '1.25rem', border: '1px solid var(--border)', background: 'var(--background)', overflow: 'hidden', flexWrap: 'wrap' }}>
+              <div style={{ display: 'flex', borderRadius: '12px', marginTop: 'auto', marginBottom: '1.25rem', border: '1px solid var(--border)', background: 'var(--surface-subtle)', overflow: 'hidden', flexWrap: 'wrap' }}>
                 <div style={{ flex: 1, minWidth: '100px', display: 'flex', alignItems: 'center', gap: '1rem', padding: '1rem', borderRight: '1px solid var(--border)' }}>
                   <div>
                     <div style={{ fontSize: '0.75rem', opacity: 0.6, marginBottom: '0.15rem' }}>已繳交</div>
@@ -393,7 +384,7 @@ export default function ExamListView({ initialExams }: { initialExams: any[] }) 
                   <Play size={16} fill="currentColor" />
                   進入試卷
                 </Link>
-                <Link href={`/teacher/exams/${exam.id}/export`} className="btn flex items-center justify-center gap-1.5 border border-border hover:bg-secondary transition-colors" style={{ padding: '0.65rem', fontSize: '0.95rem', background: 'var(--background)', color: 'var(--foreground)' }}>
+                <Link href={`/teacher/exams/${exam.id}/export`} className="btn flex items-center justify-center gap-1.5 border border-border hover:bg-secondary transition-colors" style={{ padding: '0.65rem', fontSize: '0.95rem', background: 'var(--surface-subtle)', color: 'var(--foreground)' }}>
                   <FileText size={16} />
                   匯出報表
                 </Link>

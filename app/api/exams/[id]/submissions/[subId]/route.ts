@@ -20,13 +20,30 @@ export async function DELETE(
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
-    // Delete submission. 
-    // Prisma's onDelete: Cascade should handle deleting the answers.
-    await prisma.submission.delete({
-      where: {
-        id: subId,
-        examId: id // Ensure the submission actually belongs to this exam
-      }
+    // Delete submission and clear any matching check-in so the student can cleanly re-take
+    await prisma.$transaction(async (tx) => {
+      const deleted = await tx.submission.delete({
+        where: {
+          id: subId,
+          examId: id, // Ensure the submission actually belongs to this exam
+        },
+        select: {
+          studentName: true,
+          seatNumber: true,
+        },
+      });
+
+      const seatCandidates = Array.from(
+        new Set([deleted.seatNumber, deleted.seatNumber.padStart(2, '0')])
+      );
+
+      await tx.checkIn.deleteMany({
+        where: {
+          examId: id,
+          studentName: deleted.studentName,
+          seatNumber: { in: seatCandidates },
+        },
+      });
     });
 
     return NextResponse.json({ success: true });
