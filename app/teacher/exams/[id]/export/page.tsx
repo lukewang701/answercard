@@ -41,9 +41,9 @@ export default async function ExportPage({ params }: { params: Promise<{ id: str
 
   return (
     <div className="container py-8">
-      <div className="flex items-center gap-4 mb-8">
+      <div className="flex items-center gap-4" style={{ flexWrap: 'wrap', marginBottom: '1.5rem' }}>
         <BackButton />
-        <h1 className="m-0">匯出成績報表 - {exam.name}</h1>
+        <h1 style={{ margin: 0, flex: '1 1 220px', wordBreak: 'break-word' }}>匯出成績報表 - {exam.name}</h1>
       </div>
 
       <ExportClient 

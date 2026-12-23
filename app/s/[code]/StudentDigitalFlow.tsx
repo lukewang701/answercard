@@ -1,14 +1,22 @@
 'use client';
 
-import { useState, useEffect, useRef } from 'react';
-import { CheckCircle, AlertCircle, ChevronLeft, ChevronRight, Clock, Download, Camera, Edit2, ArrowLeftRight } from 'lucide-react';
+import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
+import { AlertCircle, ChevronLeft, ChevronRight, Clock, Download, Camera, Edit2, ArrowLeftRight } from 'lucide-react';
 import html2canvas from 'html2canvas';
 import { ReviewDownloadCard } from '@/components/ReviewDownloadCard';
 import { OMRScanner } from '@/components/OMRScanner';
+import { deriveExamPhase, type ExamTimingInput } from '@/lib/examPhase';
 
-type Phase = 'identity' | 'answering' | 'result';
+type StudentFlowState =
+  | { stage: 'identity'; checkingIn: boolean; error: string }
+  | { stage: 'answering'; checkinId: string; submitting: boolean; submitError: string; autoSubmitFailed: boolean }
+  | { stage: 'recalled' }
+  | { stage: 'result'; submission: any };
 
 const OPTIONS = ['A', 'B', 'C', 'D', 'E'];
+const QUESTIONS_PER_PAGE = 5;
+const SETTINGS_POLL_MS = 10_000;
+const STATUS_POLL_MS = 5_000;
 
 export function StudentDigitalFlow({
   examId,
@@ -16,9 +24,11 @@ export function StudentDigitalFlow({
   totalQuestions,
   targetClass,
   allowPaperScan = false,
+  startTime,
   deadline,
   allowLateSubmission = false,
   lateDeadline,
+  extraOpen = false,
   optionMappings,
 }: {
   examId: string;
@@ -26,22 +36,24 @@ export function StudentDigitalFlow({
   totalQuestions: number;
   targetClass: string;
   allowPaperScan?: boolean;
+  startTime?: string;
   deadline?: string;
   allowLateSubmission?: boolean;
   lateDeadline?: string;
+  extraOpen?: boolean;
   optionMappings?: string[];
 }) {
-  const [phase, setPhase] = useState<Phase>('identity');
+  const [flowState, setFlowState] = useState<StudentFlowState>({
+    stage: 'identity',
+    checkingIn: false,
+    error: '',
+  });
 
-  // Identity form
+  // Identity form inputs
   const [className, setClassName] = useState('');
   const [seatNumber, setSeatNumber] = useState('');
   const [name, setName] = useState('');
-  const [identityError, setIdentityError] = useState('');
-  const [checkingIn, setCheckingIn] = useState(false);
-  const [checkinId, setCheckinId] = useState('');
   const [deviceId, setDeviceId] = useState('');
-  const [isRecalled, setIsRecalled] = useState(false);
 
   useEffect(() => {
     let did = sessionStorage.getItem('student_device_id');
@@ -53,60 +65,53 @@ export function StudentDigitalFlow({
   }, []);
 
   // Answering — page-based (5 questions per page)
-  const [answers, setAnswers] = useState<string[][]>(Array.from({ length: totalQuestions }, () => []));
+  const [answers, setAnswers] = useState<string[][]>(() =>
+    Array.from({ length: totalQuestions }, () => [])
+  );
   const [currentPage, setCurrentPage] = useState(0);
-  const QUESTIONS_PER_PAGE = 5;
   const totalPages = Math.ceil(totalQuestions / QUESTIONS_PER_PAGE);
-  const [submitting, setSubmitting] = useState(false);
-  const [submitError, setSubmitError] = useState('');
-  
-  // Tab for scanner vs manual
   const [answeringTab, setAnsweringTab] = useState<'manual' | 'scanner'>('manual');
 
-  const handleScanComplete = (result: any) => {
-    if (result.success && result.answers) {
-      const newAnswers = [...answers];
-      result.answers.forEach((ans: any) => {
-        const qIdx = ans.number - 1;
-        if (qIdx >= 0 && qIdx < totalQuestions) {
-          newAnswers[qIdx] = ans.selectedAnswers;
-        }
-      });
-      setAnswers(newAnswers);
-      setAnsweringTab('manual');
-      alert('已自動填寫掃描結果，請確認答案是否正確再送出！');
-    }
-  };
+  // Synchronous mutex preventing concurrent manual + auto submission (including during confirm dialog)
+  const submittingLockRef = useRef(false);
 
-  // Result
-  const [result, setResult] = useState<any>(null);
-
-  // Auto-submit notification state (replaces alert())
-  const [autoSubmitPending, setAutoSubmitPending] = useState(false);
-  const autoSubmittingRef = useRef(false);
+  // Live exam timing settings synchronized from server + clock offset
+  const [liveTiming, setLiveTiming] = useState<ExamTimingInput>(() => ({
+    startTime: startTime ?? null,
+    deadline: deadline ?? null,
+    allowLateSubmission,
+    lateDeadline: lateDeadline ?? null,
+    extraOpen,
+  }));
+  const [clockOffsetMs, setClockOffsetMs] = useState(0);
 
   // Live clock
-  const [now, setNow] = useState(new Date());
+  const [nowMs, setNowMs] = useState(() => Date.now());
   useEffect(() => {
-    const t = setInterval(() => setNow(new Date()), 1000);
+    const t = setInterval(() => setNowMs(Date.now() + clockOffsetMs), 1000);
     return () => clearInterval(t);
-  }, []);
+  }, [clockOffsetMs]);
 
-  // Auto-save answers to localStorage
+  const examPhase = useMemo(
+    () => deriveExamPhase(liveTiming, nowMs, 0),
+    [liveTiming, nowMs]
+  );
+
+  // Keep refs for timers & cleanup
+  const mappingsTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const confirmTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const cardRef = useRef<HTMLDivElement>(null);
+  const [downloading, setDownloading] = useState(false);
+
   useEffect(() => {
-    if (phase === 'answering' && className && seatNumber) {
-      const cacheKey = `answecard_${examId}_${className}_${seatNumber.padStart(2, '0')}`;
-      try {
-        localStorage.setItem(cacheKey, JSON.stringify(answers));
-      } catch (e) {
-        console.error('Failed to save answers to cache', e);
-      }
-    }
-  }, [answers, phase, examId, className, seatNumber]);
+    return () => {
+      if (mappingsTimerRef.current) clearTimeout(mappingsTimerRef.current);
+      if (confirmTimerRef.current) clearTimeout(confirmTimerRef.current);
+    };
+  }, []);
 
   // Option mapping panel toggle
   const [showMappingsPanel, setShowMappingsPanel] = useState(false);
-  const mappingsTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const openMappingsPanel = () => {
     setShowMappingsPanel(true);
     if (mappingsTimerRef.current) clearTimeout(mappingsTimerRef.current);
@@ -117,33 +122,139 @@ export function StudentDigitalFlow({
     if (mappingsTimerRef.current) clearTimeout(mappingsTimerRef.current);
   };
 
+  // Auto-save answers to localStorage while answering
   useEffect(() => {
-    if (phase !== 'answering' || !checkinId || !deviceId) return;
-    
-    const checkStatus = async () => {
+    if (flowState.stage === 'answering' && className && seatNumber) {
+      const cacheKey = `answecard_${examId}_${className}_${seatNumber.padStart(2, '0')}`;
       try {
-        const res = await fetch(`/api/exams/${examId}/checkin/${checkinId}/status?deviceId=${deviceId}`);
-        if (!res.ok) {
-           setIsRecalled(true);
-           return;
-        }
-        const data = await res.json();
-        if (!data.valid) {
-          setIsRecalled(true);
-        }
+        localStorage.setItem(cacheKey, JSON.stringify(answers));
       } catch (e) {
-        // Ignore temporary network errors
+        console.error('Failed to save answers to cache', e);
+      }
+    }
+  }, [answers, flowState.stage, examId, className, seatNumber]);
+
+  const activeCheckinId = flowState.stage === 'answering' ? flowState.checkinId : '';
+
+  // Poll /status ONLY while answering; transition to 'recalled' ONLY on explicit invalidation
+  useEffect(() => {
+    if (flowState.stage !== 'answering' || !activeCheckinId || !deviceId) return;
+
+    let isMounted = true;
+    let activeController: AbortController | null = null;
+
+    const checkStatus = async () => {
+      if (document.visibilityState === 'hidden') return;
+      activeController?.abort();
+      activeController = new AbortController();
+      try {
+        const res = await fetch(
+          `/api/exams/${examId}/checkin/${activeCheckinId}/status?deviceId=${encodeURIComponent(deviceId)}`,
+          { signal: activeController.signal }
+        );
+        if (!isMounted) return;
+
+        // Only treat explicit business invalidation (or 404/410) as recalled — ignore transient 5xx/network errors
+        if (res.status === 404 || res.status === 410) {
+          setFlowState({ stage: 'recalled' });
+          return;
+        }
+        if (res.ok) {
+          const data = await res.json();
+          if (isMounted && data.valid === false) {
+            setFlowState({ stage: 'recalled' });
+          }
+        }
+      } catch {
+        // Ignore transient network errors & aborts
       }
     };
 
-    const t = setInterval(checkStatus, 5000);
-    return () => clearInterval(t);
-  }, [phase, examId, checkinId, deviceId]);
+    const interval = setInterval(checkStatus, STATUS_POLL_MS);
+    const handleVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        checkStatus();
+      }
+    };
+    document.addEventListener('visibilitychange', handleVisibility);
 
-  // Download review
-  const cardRef = useRef<HTMLDivElement>(null);
-  const [downloading, setDownloading] = useState(false);
-  const handleDownloadReview = async () => {
+    return () => {
+      isMounted = false;
+      clearInterval(interval);
+      activeController?.abort();
+      document.removeEventListener('visibilitychange', handleVisibility);
+    };
+  }, [flowState.stage, examId, activeCheckinId, deviceId]);
+
+  // Poll /settings while answering for live teacher time updates & serverTime clock sync
+  useEffect(() => {
+    if (flowState.stage !== 'answering') return;
+
+    let isMounted = true;
+    let activeController: AbortController | null = null;
+
+    const syncSettings = async () => {
+      if (document.visibilityState === 'hidden') return;
+      activeController?.abort();
+      activeController = new AbortController();
+      try {
+        const res = await fetch(`/api/exams/${examId}/settings`, {
+          signal: activeController.signal,
+        });
+        if (!res.ok || !isMounted) return;
+        const data = await res.json();
+        if (!isMounted) return;
+
+        if (typeof data.serverTime === 'string') {
+          const serverMs = Date.parse(data.serverTime);
+          if (!Number.isNaN(serverMs)) {
+            const offset = serverMs - Date.now();
+            setClockOffsetMs(offset);
+            setNowMs(Date.now() + offset);
+          }
+        }
+
+        setLiveTiming({
+          startTime: data.startTime ?? null,
+          deadline: data.deadline ?? null,
+          allowLateSubmission: data.allowLateSubmission ?? false,
+          lateDeadline: data.lateDeadline ?? null,
+          extraOpen: data.extraOpen ?? false,
+        });
+      } catch {
+        // Ignore transient errors & aborts
+      }
+    };
+
+    syncSettings();
+    const interval = setInterval(syncSettings, SETTINGS_POLL_MS);
+    const handleVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        syncSettings();
+      }
+    };
+    document.addEventListener('visibilitychange', handleVisibility);
+
+    return () => {
+      isMounted = false;
+      clearInterval(interval);
+      activeController?.abort();
+      document.removeEventListener('visibilitychange', handleVisibility);
+    };
+  }, [flowState.stage, examId]);
+
+  // If teacher extends deadline or enables extraOpen after a failed auto-submit, clear failure flag
+  useEffect(() => {
+    if (flowState.stage === 'answering' && flowState.autoSubmitFailed && !examPhase.isExamEnded) {
+      setFlowState(prev =>
+        prev.stage === 'answering'
+          ? { ...prev, autoSubmitFailed: false, submitError: '' }
+          : prev
+      );
+    }
+  }, [flowState, examPhase.isExamEnded]);
+
+  const handleDownloadReview = useCallback(async () => {
     if (!cardRef.current) return;
     setDownloading(true);
     try {
@@ -168,12 +279,27 @@ export function StudentDigitalFlow({
       alert('產生圖片時發生錯誤');
       setDownloading(false);
     }
+  }, [examName, className, name]);
+
+  const handleScanComplete = (result: any) => {
+    if (result.success && result.answers) {
+      const newAnswers = [...answers];
+      result.answers.forEach((ans: any) => {
+        const qIdx = ans.number - 1;
+        if (qIdx >= 0 && qIdx < totalQuestions) {
+          newAnswers[qIdx] = ans.selectedAnswers;
+        }
+      });
+      setAnswers(newAnswers);
+      setAnsweringTab('manual');
+      alert('已自動填寫掃描結果，請確認答案是否正確再送出！');
+    }
   };
 
   const handleCheckIn = async (e: React.FormEvent) => {
     e.preventDefault();
-    setIdentityError('');
-    setCheckingIn(true);
+    if (flowState.stage !== 'identity' || flowState.checkingIn) return;
+    setFlowState({ stage: 'identity', checkingIn: true, error: '' });
     try {
       const res = await fetch(`/api/exams/${examId}/checkin`, {
         method: 'POST',
@@ -182,10 +308,9 @@ export function StudentDigitalFlow({
       });
       const data = await res.json();
       if (!res.ok) {
-        setIdentityError(data.error || '驗證失敗');
+        setFlowState({ stage: 'identity', checkingIn: false, error: data.error || '驗證失敗' });
         return;
       }
-      setCheckinId(data.checkinId);
 
       // Try to restore cached answers
       const cacheKey = `answecard_${examId}_${className}_${seatNumber.padStart(2, '0')}`;
@@ -197,15 +322,20 @@ export function StudentDigitalFlow({
             setAnswers(parsed);
           }
         }
-      } catch (e) {
-        console.error('Failed to restore cached answers', e);
+      } catch (err) {
+        console.error('Failed to restore cached answers', err);
       }
 
-      setPhase('answering');
+      submittingLockRef.current = false;
+      setFlowState({
+        stage: 'answering',
+        checkinId: data.checkinId,
+        submitting: false,
+        submitError: '',
+        autoSubmitFailed: false,
+      });
     } catch {
-      setIdentityError('網路發生錯誤，請重試');
-    } finally {
-      setCheckingIn(false);
+      setFlowState({ stage: 'identity', checkingIn: false, error: '網路發生錯誤，請重試' });
     }
   };
 
@@ -218,20 +348,37 @@ export function StudentDigitalFlow({
     });
   };
 
-  const handleSubmit = async (e?: React.FormEvent | null, isAutoSubmit = false) => {
+  const handleSubmit = useCallback(async (e?: React.FormEvent | null, isAutoSubmit = false) => {
     if (e && e.preventDefault) e.preventDefault();
+    if (flowState.stage !== 'answering') return;
+    if (submittingLockRef.current) return;
+
     const unanswered = answers.filter(a => a.length === 0).length;
     if (unanswered > 0 && !isAutoSubmit) {
-      if (!confirm(`還有 ${unanswered} 題未作答，確定要送出嗎？`)) return;
+      submittingLockRef.current = true;
+      const confirmed = confirm(`還有 ${unanswered} 題未作答，確定要送出嗎？`);
+      if (!confirmed) {
+        submittingLockRef.current = false;
+        return;
+      }
+    } else {
+      submittingLockRef.current = true;
     }
-    setSubmitting(true);
-    setSubmitError('');
+
+    const currentCheckinId = flowState.checkinId;
+    setFlowState(prev =>
+      prev.stage === 'answering'
+        ? { ...prev, submitting: true, submitError: '', autoSubmitFailed: false }
+        : prev
+    );
+
     try {
       const payload = {
         studentInfo: { year: '', class: className, seatNumber: seatNumber.padStart(2, '0'), name },
         answers: answers.map((selected, idx) => ({ number: idx + 1, selectedAnswers: selected })),
         submittedBy: 'student-digital',
-        checkinId,
+        checkinId: currentCheckinId,
+        deviceId,
       };
       const res = await fetch(`/api/exams/${examId}/submit`, {
         method: 'POST',
@@ -240,13 +387,22 @@ export function StudentDigitalFlow({
       });
       const data = await res.json();
       if (!res.ok || !data.success) {
-        setSubmitError(data.error || '送出失敗');
+        submittingLockRef.current = false;
+        if (res.status === 403 && typeof data.error === 'string' && data.error.includes('已被收回')) {
+          setFlowState({ stage: 'recalled' });
+          return;
+        }
+        setFlowState(prev =>
+          prev.stage === 'answering'
+            ? { ...prev, submitting: false, submitError: data.error || '送出失敗', autoSubmitFailed: isAutoSubmit }
+            : prev
+        );
         return;
       }
 
       // Clear ALL cache for this exam on this device to ensure no answers remain on shared tablets
       try {
-        const keysToRemove = [];
+        const keysToRemove: string[] = [];
         for (let i = 0; i < localStorage.length; i++) {
           const key = localStorage.key(i);
           if (key && key.startsWith(`answecard_${examId}_`)) {
@@ -254,70 +410,61 @@ export function StudentDigitalFlow({
           }
         }
         keysToRemove.forEach(k => localStorage.removeItem(k));
-      } catch (e) {}
+      } catch {}
 
       // Fetch full submission details
+      let finalSubmission = data.submission;
       const detailRes = await fetch(`/api/submissions/${data.submission.id}`);
       if (detailRes.ok) {
         const detail = await detailRes.json();
-        setResult(detail.submission);
-      } else {
-        setResult(data.submission);
+        finalSubmission = detail.submission;
       }
-      setPhase('result');
-      setTimeout(() => {
+      setFlowState({ stage: 'result', submission: finalSubmission });
+      if (confirmTimerRef.current) clearTimeout(confirmTimerRef.current);
+      confirmTimerRef.current = setTimeout(() => {
         if (window.confirm('答題已送出！是否要立即下載答題結果檢討檔案？')) {
           handleDownloadReview();
         }
       }, 500);
     } catch {
-      setSubmitError('網路發生錯誤，請重試');
-    } finally {
-      setSubmitting(false);
+      submittingLockRef.current = false;
+      setFlowState(prev =>
+        prev.stage === 'answering'
+          ? { ...prev, submitting: false, submitError: '網路發生錯誤，請重試', autoSubmitFailed: isAutoSubmit }
+          : prev
+      );
     }
-  };
+  }, [flowState, answers, className, seatNumber, name, deviceId, examId, handleDownloadReview]);
+
+  // Auto-submit ONLY when answering, not already submitting, not previously failed, and phase is 'closed'
+  useEffect(() => {
+    if (flowState.stage !== 'answering') return;
+    if (flowState.submitting || flowState.autoSubmitFailed) return;
+    if (submittingLockRef.current) return;
+    if (!examPhase.isExamEnded) return;
+
+    handleSubmit(null, true);
+  }, [flowState, examPhase.isExamEnded, handleSubmit]);
 
   // Helper: format seconds as MM:SS or H:MM:SS
   const fmtSecs = (secs: number) => {
     const h = Math.floor(secs / 3600);
     const m = Math.floor((secs % 3600) / 60);
     const s = secs % 60;
-    if (h > 0) return `${h}:${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`;
-    return `${m}:${String(s).padStart(2,'0')}`;
+    if (h > 0) return `${h}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+    return `${m}:${String(s).padStart(2, '0')}`;
   };
 
-  // Compute remaining time for deadline and lateDeadline separately
-  const deadlineSecs = deadline ? Math.max(0, Math.floor((new Date(deadline).getTime() - now.getTime()) / 1000)) : null;
-  const lateDeadlineSecs = lateDeadline ? Math.max(0, Math.floor((new Date(lateDeadline).getTime() - now.getTime()) / 1000)) : null;
-  const deadlinePassed = deadline ? now.getTime() >= new Date(deadline).getTime() : false;
-  const lateDeadlinePassed = lateDeadline ? now.getTime() >= new Date(lateDeadline).getTime() : false;
-
-  // Auto-submit: trigger when the effective deadline passes
-  useEffect(() => {
-    if (phase !== 'answering') return;
-    // Determine effective end time
-    const effectiveDeadline = (allowLateSubmission && lateDeadline) ? lateDeadline : deadline;
-    if (!effectiveDeadline) return;
-    if (autoSubmittingRef.current) return;
-
-    const passed = now.getTime() >= new Date(effectiveDeadline).getTime();
-    if (passed && !autoSubmitPending && !submitting) {
-      setAutoSubmitPending(true);
-    }
-  }, [now, phase, deadline, allowLateSubmission, lateDeadline, submitting, autoSubmitPending]);
-
-  // Once autoSubmitPending is true, trigger the submit
-  useEffect(() => {
-    if (!autoSubmitPending || autoSubmittingRef.current || submitting) return;
-    autoSubmittingRef.current = true;
-    handleSubmit(null, true);
-  }, [autoSubmitPending, submitting]);
+  const deadlineSecs = examPhase.deadlineMs !== null ? Math.max(0, Math.floor((examPhase.deadlineMs - nowMs) / 1000)) : null;
+  const lateDeadlineSecs = examPhase.lateDeadlineMs !== null ? Math.max(0, Math.floor((examPhase.lateDeadlineMs - nowMs) / 1000)) : null;
+  const deadlinePassed = examPhase.deadlineMs !== null ? nowMs >= examPhase.deadlineMs : false;
+  const lateDeadlinePassed = examPhase.lateDeadlineMs !== null ? nowMs >= examPhase.lateDeadlineMs : false;
 
   const answered = answers.filter(a => a.length > 0).length;
   const progress = Math.round((answered / totalQuestions) * 100);
 
-  // ── Phase: Identity ──────────────────────────────────────────────────────
-  if (phase === 'identity') {
+  // ── Stage: Identity ──────────────────────────────────────────────────────
+  if (flowState.stage === 'identity') {
     return (
       <div style={{ minHeight: '100dvh', background: 'var(--background)', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '1rem' }}>
         <div style={{ width: '100%', maxWidth: '420px' }}>
@@ -367,19 +514,19 @@ export function StudentDigitalFlow({
                 />
               </div>
 
-              {identityError && (
+              {flowState.error && (
                 <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', color: 'var(--danger)', background: 'rgba(239,68,68,0.1)', padding: '0.75rem', borderRadius: '8px', marginBottom: '1rem', fontSize: '0.9rem' }}>
-                  <AlertCircle size={18} /> {identityError}
+                  <AlertCircle size={18} /> {flowState.error}
                 </div>
               )}
 
               <button
                 type="submit"
-                disabled={checkingIn || !className || !seatNumber || !name}
+                disabled={flowState.checkingIn || !className || !seatNumber || !name}
                 className="btn btn-primary"
                 style={{ width: '100%', padding: '0.9rem', fontSize: '1.1rem', fontWeight: 700, borderRadius: '10px' }}
               >
-                {checkingIn ? '驗證中...' : '領取數位答案卡'}
+                {flowState.checkingIn ? '驗證中...' : '領取數位答案卡'}
               </button>
             </form>
           </div>
@@ -388,8 +535,22 @@ export function StudentDigitalFlow({
     );
   }
 
-  // ── Phase: Answering ─────────────────────────────────────────────────────
-  if (phase === 'answering') {
+  // ── Stage: Recalled ──────────────────────────────────────────────────────
+  if (flowState.stage === 'recalled') {
+    return (
+      <div style={{ minHeight: '100dvh', display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'var(--background)', padding: '2rem' }}>
+        <div className="card" style={{ maxWidth: '400px', width: '100%', padding: '2.5rem 1.5rem', textAlign: 'center', border: '1px solid var(--danger)' }}>
+          <AlertCircle size={64} className="text-danger mx-auto mb-4" />
+          <h2 style={{ margin: '0 0 1rem 0', color: 'var(--danger)', fontSize: '1.4rem' }}>此張答案卡已被收回</h2>
+          <p style={{ opacity: 0.8, marginBottom: '2rem', lineHeight: 1.5 }}>請重新領取正確答案卡</p>
+          <button className="btn btn-primary w-full" onClick={() => window.location.reload()}>返回首頁</button>
+        </div>
+      </div>
+    );
+  }
+
+  // ── Stage: Answering ─────────────────────────────────────────────────────
+  if (flowState.stage === 'answering') {
     const pageStart = currentPage * QUESTIONS_PER_PAGE;
     const pageEnd = Math.min(pageStart + QUESTIONS_PER_PAGE, totalQuestions);
     const pageQuestions = Array.from({ length: pageEnd - pageStart }, (_, i) => pageStart + i);
@@ -397,18 +558,6 @@ export function StudentDigitalFlow({
 
     return (
       <div style={{ minHeight: '100dvh', display: 'flex', flexDirection: 'column', background: 'var(--background)' }}>
-        
-        {isRecalled && (
-          <div style={{ position: 'fixed', inset: 0, zIndex: 9999, background: 'rgba(0,0,0,0.8)', backdropFilter: 'blur(10px)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '2rem' }}>
-            <div className="card" style={{ maxWidth: '400px', width: '100%', padding: '2.5rem 1.5rem', textAlign: 'center', border: '1px solid var(--danger)' }}>
-              <AlertCircle size={64} className="text-danger mx-auto mb-4" />
-              <h2 style={{ margin: '0 0 1rem 0', color: 'var(--danger)', fontSize: '1.4rem' }}>此張答案卡已被收回</h2>
-              <p style={{ opacity: 0.8, marginBottom: '2rem', lineHeight: 1.5 }}>請下載正確答案卡</p>
-              <button className="btn btn-primary w-full" onClick={() => window.location.reload()}>返回首頁</button>
-            </div>
-          </div>
-        )}
-
         {/* Header */}
         <div style={{ background: 'var(--secondary)', padding: '0.6rem 1rem', flexShrink: 0 }}>
           {showMappingsPanel && optionMappings && optionMappings.length > 0 ? (
@@ -448,23 +597,32 @@ export function StudentDigitalFlow({
                     <span>選項轉換</span>
                   </button>
                 )}
-              {/* Clock / countdown */}
-              <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '0.15rem' }}>
-                {deadline && (
-                  <span style={{ display: 'flex', alignItems: 'center', gap: '0.25rem', fontSize: '0.75rem', fontWeight: 600, color: deadlinePassed ? 'var(--danger, #ef4444)' : deadlineSecs !== null && deadlineSecs < 60 ? '#ff6b6b' : '#84cc16' }}>
-                    <Clock size={11} />
-                    {deadlinePassed ? '已超時' : `截止 ${fmtSecs(deadlineSecs!)}`}
-                  </span>
-                )}
-                {allowLateSubmission && lateDeadline && (
-                  <span style={{ display: 'flex', alignItems: 'center', gap: '0.25rem', fontSize: '0.72rem', fontWeight: 600, color: lateDeadlinePassed ? 'var(--danger, #ef4444)' : '#84cc16' }}>
-                    <Clock size={10} />
-                    {lateDeadlinePassed ? '補交已截止' : `補交 ${fmtSecs(lateDeadlineSecs!)} (-5分)`}
-                  </span>
-                )}
-                {!deadline && <span style={{ fontSize: '0.75rem', opacity: 0.4 }}>無時間限制</span>}
+
+                {/* Clock / countdown */}
+                <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '0.15rem' }}>
+                  {liveTiming.deadline && (
+                    <span style={{ display: 'flex', alignItems: 'center', gap: '0.25rem', fontSize: '0.75rem', fontWeight: 600, color: deadlinePassed ? 'var(--danger, #ef4444)' : deadlineSecs !== null && deadlineSecs < 60 ? '#ff6b6b' : '#84cc16' }}>
+                      <Clock size={11} />
+                      {deadlinePassed ? '已超時' : `截止 ${fmtSecs(deadlineSecs!)}`}
+                    </span>
+                  )}
+                  {liveTiming.allowLateSubmission && liveTiming.lateDeadline && (
+                    <span style={{ display: 'flex', alignItems: 'center', gap: '0.25rem', fontSize: '0.72rem', fontWeight: 600, color: lateDeadlinePassed ? 'var(--danger, #ef4444)' : '#84cc16' }}>
+                      <Clock size={10} />
+                      {lateDeadlinePassed ? '補交已截止' : `補交 ${fmtSecs(lateDeadlineSecs!)} (-5分)`}
+                    </span>
+                  )}
+                  {examPhase.isExtraPhase && (
+                    <span style={{ display: 'flex', alignItems: 'center', gap: '0.25rem', fontSize: '0.72rem', fontWeight: 600, color: '#fbbf24' }}>
+                      <Clock size={10} />
+                      手動補交開放中
+                    </span>
+                  )}
+                  {!liveTiming.deadline && !examPhase.isExtraPhase && (
+                    <span style={{ fontSize: '0.75rem', opacity: 0.4 }}>無時間限制</span>
+                  )}
+                </div>
               </div>
-            </div>
               <div>
                 <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '0.25rem', fontSize: '0.75rem', opacity: 0.65 }}>
                   <span>作答進度</span>
@@ -567,11 +725,11 @@ export function StudentDigitalFlow({
               ) : (
                 <button
                   onClick={handleSubmit}
-                  disabled={submitting}
+                  disabled={flowState.submitting}
                   className="btn btn-primary"
                   style={{ flex: 1, padding: '0.75rem', fontSize: '0.95rem', fontWeight: 700, background: 'var(--success)' }}
                 >
-                  {submitting ? '送出中...' : '✓ 送出答案卡'}
+                  {flowState.submitting ? '送出中...' : '✓ 送出答案卡'}
                 </button>
               )}
             </div>
@@ -598,9 +756,20 @@ export function StudentDigitalFlow({
               })}
             </div>
 
-            {submitError && (
-              <div style={{ padding: '0.75rem 1rem', color: 'var(--danger)', background: 'rgba(239,68,68,0.1)', textAlign: 'center', fontSize: '0.9rem' }}>
-                {submitError}
+            {flowState.submitError && (
+              <div style={{ padding: '0.75rem 1rem', color: 'var(--danger)', background: 'rgba(239,68,68,0.1)', textAlign: 'center', fontSize: '0.9rem', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.75rem', flexWrap: 'wrap' }}>
+                <span>{flowState.submitError}</span>
+                {flowState.autoSubmitFailed && (
+                  <button
+                    type="button"
+                    onClick={() => handleSubmit(null, true)}
+                    disabled={flowState.submitting}
+                    className="btn btn-primary"
+                    style={{ padding: '0.35rem 0.85rem', fontSize: '0.85rem' }}
+                  >
+                    重新送出答案卡
+                  </button>
+                )}
               </div>
             )}
           </>
@@ -609,8 +778,8 @@ export function StudentDigitalFlow({
     );
   }
 
-
-  // ── Phase: Result ────────────────────────────────────────────────────────
+  // ── Stage: Result ────────────────────────────────────────────────────────
+  const result = flowState.submission;
   return (
     <div style={{ minHeight: '100dvh', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '1.5rem', background: 'var(--background)' }}>
       <div style={{ width: '100%', maxWidth: '420px', textAlign: 'center' }}>
@@ -663,4 +832,3 @@ export function StudentDigitalFlow({
     </div>
   );
 }
-

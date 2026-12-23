@@ -1,16 +1,76 @@
 'use client';
 
-import { useState, useRef, useEffect } from 'react';
+import { memo, useCallback, useEffect, useRef, useState } from 'react';
+import dynamic from 'next/dynamic';
 import { useRouter } from 'next/navigation';
-import { Save, ArrowLeft, Camera, X } from 'lucide-react';
+import { Save, ArrowLeft, Camera } from 'lucide-react';
 import Link from 'next/link';
-import { OMRScanner } from '@/components/OMRScanner';
+import {
+  DEFAULT_MAPPINGS,
+  OPTION_LETTERS,
+  type QuestionDef,
+  applyScanResultToQuestions,
+  buildAllFastInputs,
+  buildGroupFastInput,
+  parseFastInputValue,
+  parseTokenToAnswers,
+} from '../../_examFormUtils';
 
-interface QuestionDef {
-  number: number;
-  correctAnswers: string[];
-  points: number | '';
-}
+const OMRScanner = dynamic(
+  () => import('@/components/OMRScanner').then(m => m.OMRScanner),
+  { ssr: false }
+);
+
+const QuestionRow = memo(function QuestionRow({
+  q,
+  qIndex,
+  onToggleAnswer,
+  onUpdatePoints,
+  onPointKeyDown,
+  pointsInputRef,
+}: {
+  q: QuestionDef;
+  qIndex: number;
+  onToggleAnswer: (qIndex: number, opt: string) => void;
+  onUpdatePoints: (qIndex: number, points: string) => void;
+  onPointKeyDown: (e: React.KeyboardEvent<HTMLInputElement>, qIndex: number) => void;
+  pointsInputRef: (el: HTMLInputElement | null) => void;
+}) {
+  return (
+    <div className="exam-question-row">
+      <input
+        ref={pointsInputRef}
+        type="number"
+        placeholder="配分"
+        className="exam-points-input"
+        value={q.points}
+        onChange={(e) => onUpdatePoints(qIndex, e.target.value)}
+        onKeyDown={(e) => onPointKeyDown(e, qIndex)}
+      />
+
+      <span style={{ fontWeight: 'bold', width: '24px', textAlign: 'right', fontSize: '14px', flexShrink: 0 }}>{q.number}.</span>
+
+      <div style={{ display: 'flex', gap: '5px', marginLeft: '2px', flexShrink: 0 }}>
+        {OPTION_LETTERS.map(opt => {
+          const isSelected = q.correctAnswers.includes(opt);
+          return (
+            <button
+              key={opt}
+              type="button"
+              onClick={() => onToggleAnswer(qIndex, opt)}
+              className={`exam-opt-btn ${isSelected ? 'selected' : ''}`}
+            >
+              {opt}
+            </button>
+          );
+        })}
+      </div>
+      {q.correctAnswers.length > 1 && (
+        <span style={{ fontSize: '10px', color: 'var(--warning)', marginLeft: '2px', fontWeight: 'bold', whiteSpace: 'nowrap', flexShrink: 0 }}>複選</span>
+      )}
+    </div>
+  );
+});
 
 export function EditExamForm({ initialExam }: { initialExam: any }) {
   const router = useRouter();
@@ -25,8 +85,7 @@ export function EditExamForm({ initialExam }: { initialExam: any }) {
     note: initialExam.note || ''
   });
 
-  const DEFAULT_MAPPINGS = ['F=AB', 'G=AC', 'H=AD', 'I=AE', 'J=BC'];
-  const [optionMappings, setOptionMappings] = useState<string[]>(
+  const [optionMappings, setOptionMappings] = useState<string[]>(() =>
     initialExam.optionMappings ? JSON.parse(initialExam.optionMappings) : [...DEFAULT_MAPPINGS]
   );
   const [showOptionMappings, setShowOptionMappings] = useState(initialExam.showOptionMappings ?? true);
@@ -36,20 +95,23 @@ export function EditExamForm({ initialExam }: { initialExam: any }) {
   const [classesList, setClassesList] = useState<{ id: string; name: string }[]>([]);
 
   useEffect(() => {
-    fetch('/api/classes').then(r => r.json()).then(data => {
-      setClassesList(data);
-    });
+    const controller = new AbortController();
+    fetch('/api/classes', { signal: controller.signal })
+      .then(r => r.json())
+      .then(data => setClassesList(data))
+      .catch(() => { /* ignore abort */ });
+    return () => controller.abort();
   }, []);
 
-  const [questions, setQuestions] = useState<QuestionDef[]>(
+  const [questions, setQuestions] = useState<QuestionDef[]>(() =>
     Array.from({ length: formData.totalQuestions }, (_, i) => {
       const existing = initialExam.questions?.find((q: any) => q.number === i + 1);
-      let correctAns = [];
+      let correctAns: string[] = [];
       try {
         if (existing?.correctAnswers) {
           correctAns = JSON.parse(existing.correctAnswers);
         }
-      } catch (e) {}
+      } catch {}
       
       return {
         number: i + 1,
@@ -59,34 +121,20 @@ export function EditExamForm({ initialExam }: { initialExam: any }) {
     })
   );
 
-  const [fastInputs, setFastInputs] = useState<string[]>(Array(Math.ceil(formData.totalQuestions / 5)).fill(''));
+  const [fastInputs, setFastInputs] = useState<string[]>(() =>
+    buildAllFastInputs(questions, formData.totalQuestions)
+  );
   const inputRefs = useRef<(HTMLInputElement | null)[]>([]);
   const pointsInputRefs = useRef<(HTMLInputElement | null)[]>([]);
+  const focusTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const redirectTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  // Initialize fast inputs based on questions
   useEffect(() => {
-    const numGroups = Math.ceil(formData.totalQuestions / 5);
-    const newFastInputs = [];
-    for (let i = 0; i < numGroups; i++) {
-      let newGroupStr = [];
-      for (let j = 0; j < 5; j++) {
-        const qIndex = i * 5 + j;
-        if (qIndex < formData.totalQuestions) {
-          const ans = questions[qIndex]?.correctAnswers;
-          if (ans && ans.length > 0) {
-            newGroupStr.push(ans.join(''));
-          } else {
-            newGroupStr.push('');
-          }
-        }
-      }
-      while (newGroupStr.length > 0 && newGroupStr[newGroupStr.length - 1] === '') {
-        newGroupStr.pop();
-      }
-      newFastInputs.push(newGroupStr.join(' '));
-    }
-    setFastInputs(newFastInputs);
-  }, []); // Run once on mount
+    return () => {
+      if (focusTimerRef.current) clearTimeout(focusTimerRef.current);
+      if (redirectTimerRef.current) clearTimeout(redirectTimerRef.current);
+    };
+  }, []);
 
   // Update questions array when total questions change
   const handleTotalQuestionsChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -124,20 +172,8 @@ export function EditExamForm({ initialExam }: { initialExam: any }) {
   };
 
   const handleFastInputChange = (index: number, value: string) => {
-    const cleanValue = value.toUpperCase().replace(/[^A-E1-5 \/]/g, '').replace(/^\s+/, '');
-    
-    let mappedValue = cleanValue.split('').map(c => {
-      const map: Record<string, string> = { '1': 'A', '2': 'B', '3': 'C', '4': 'D', '5': 'E' };
-      return map[c] || c;
-    }).join('');
-
-    let validTokens = mappedValue.split(' ').filter(Boolean);
     const expectedTokens = Math.min(5, Number(formData.totalQuestions) - index * 5);
-
-    if (validTokens.length > expectedTokens) {
-      validTokens = validTokens.slice(0, expectedTokens);
-      mappedValue = validTokens.join(' ') + ' ';
-    }
+    const { mappedValue, validTokens } = parseFastInputValue(value, expectedTokens);
 
     setFastInputs(prev => {
       const next = [...prev];
@@ -150,20 +186,10 @@ export function EditExamForm({ initialExam }: { initialExam: any }) {
       for (let i = 0; i < expectedTokens; i++) {
         const qIndex = index * 5 + i;
         if (qIndex < newQ.length) {
-          const token = validTokens[i];
-          if (token) {
-            let parsedTokens = [];
-            if (token.includes('/')) {
-              const parts = token.split('/').filter(Boolean);
-              const formattedParts = parts.map(part => Array.from(new Set(part.split(''))).sort().join(''));
-              parsedTokens = [Array.from(new Set(formattedParts)).join('/')];
-            } else {
-              parsedTokens = Array.from(new Set(token.split(''))).sort();
-            }
-            newQ[qIndex].correctAnswers = parsedTokens;
-          } else {
-            newQ[qIndex].correctAnswers = [];
-          }
+          newQ[qIndex] = {
+            ...newQ[qIndex],
+            correctAnswers: parseTokenToAnswers(validTokens[i]),
+          };
         }
       }
       return newQ;
@@ -171,7 +197,8 @@ export function EditExamForm({ initialExam }: { initialExam: any }) {
 
     if (validTokens.length === expectedTokens && mappedValue.endsWith(' ')) {
       if (index < fastInputs.length - 1) {
-        setTimeout(() => {
+        if (focusTimerRef.current) clearTimeout(focusTimerRef.current);
+        focusTimerRef.current = setTimeout(() => {
           inputRefs.current[index + 1]?.focus();
         }, 10);
       }
@@ -197,56 +224,37 @@ export function EditExamForm({ initialExam }: { initialExam: any }) {
     }
   };
 
-  const toggleAnswer = (qIndex: number, opt: string) => {
+  const toggleAnswer = useCallback((qIndex: number, opt: string) => {
     setQuestions(prevQ => {
       const newQ = prevQ.map((q, idx) => {
-        if (idx === qIndex) {
-          const currentAns = q.correctAnswers;
-          if (currentAns.includes(opt)) {
-            return { ...q, correctAnswers: currentAns.filter(a => a !== opt) };
-          } else {
-            return { ...q, correctAnswers: [...currentAns, opt].sort() };
-          }
-        }
-        return q;
+        if (idx !== qIndex) return q;
+        const currentAns = q.correctAnswers;
+        const nextAns = currentAns.includes(opt)
+          ? currentAns.filter(a => a !== opt)
+          : [...currentAns, opt].sort();
+        return { ...q, correctAnswers: nextAns };
       });
 
       const groupIndex = Math.floor(qIndex / 5);
-      let newGroupStr = [];
-      for (let i = 0; i < 5; i++) {
-        const checkIdx = groupIndex * 5 + i;
-        if (checkIdx < newQ.length) {
-          const ans = newQ[checkIdx].correctAnswers;
-          if (ans.length > 0) {
-            newGroupStr.push(ans.join(''));
-          } else {
-            newGroupStr.push('');
-          }
-        }
-      }
-      while (newGroupStr.length > 0 && newGroupStr[newGroupStr.length - 1] === '') {
-        newGroupStr.pop();
-      }
-      
+      const nextGroupStr = buildGroupFastInput(newQ, groupIndex);
       setFastInputs(prevF => {
         const nextF = [...prevF];
-        nextF[groupIndex] = newGroupStr.join(' ');
+        nextF[groupIndex] = nextGroupStr;
         return nextF;
       });
 
       return newQ;
     });
-  };
+  }, []);
 
-  const updatePoints = (qIndex: number, points: string) => {
-    setQuestions(prev => {
-      const newQ = [...prev];
-      newQ[qIndex].points = points === '' ? '' : Number(points);
-      return newQ;
-    });
-  };
+  const updatePoints = useCallback((qIndex: number, points: string) => {
+    const nextPoints = points === '' ? '' : Number(points);
+    setQuestions(prev =>
+      prev.map((q, idx) => (idx === qIndex ? { ...q, points: nextPoints } : q))
+    );
+  }, []);
 
-  const handlePointKeyDown = (e: React.KeyboardEvent<HTMLInputElement>, qIndex: number) => {
+  const handlePointKeyDown = useCallback((e: React.KeyboardEvent<HTMLInputElement>, qIndex: number) => {
     if (/^[0-9]$/.test(e.key)) {
       e.preventDefault();
       updatePoints(qIndex, e.key);
@@ -254,7 +262,7 @@ export function EditExamForm({ initialExam }: { initialExam: any }) {
         pointsInputRefs.current[qIndex + 1]?.focus();
       }
     }
-  };
+  }, [updatePoints]);
 
   const [openSections, setOpenSections] = useState({
     keyboard: true,
@@ -262,48 +270,26 @@ export function EditExamForm({ initialExam }: { initialExam: any }) {
     scan: false
   });
 
+  useEffect(() => {
+    if (typeof window !== 'undefined' && window.innerWidth < 768) {
+      setOpenSections(prev => ({ ...prev, keyboard: false }));
+    }
+  }, []);
+
   const toggleSection = (section: keyof typeof openSections) => {
     setOpenSections(prev => ({ ...prev, [section]: !prev[section] }));
   };
 
-  const handleScanComplete = (result: any) => {
+  const handleScanComplete = useCallback((result: any) => {
     if (result && result.answers) {
       setQuestions(prev => {
-        const newQ = [...prev];
-        result.answers.forEach((ans: any) => {
-          const qIndex = ans.number - 1;
-          if (qIndex >= 0 && qIndex < newQ.length) {
-            newQ[qIndex].correctAnswers = [...ans.selectedAnswers];
-          }
-        });
+        const newQ = applyScanResultToQuestions(prev, result.answers);
+        setFastInputs(buildAllFastInputs(newQ, formData.totalQuestions));
         return newQ;
       });
-
-      const newFastInputs = [];
-      const numGroups = Math.ceil(formData.totalQuestions / 5);
-      for (let i = 0; i < numGroups; i++) {
-        let newGroupStr = [];
-        for (let j = 0; j < 5; j++) {
-          const qIndex = i * 5 + j;
-          if (qIndex < formData.totalQuestions) {
-            const ans = result.answers.find((a: any) => a.number === qIndex + 1);
-            if (ans && ans.selectedAnswers.length > 0) {
-              newGroupStr.push(ans.selectedAnswers.join(''));
-            } else {
-              newGroupStr.push('');
-            }
-          }
-        }
-        while (newGroupStr.length > 0 && newGroupStr[newGroupStr.length - 1] === '') {
-          newGroupStr.pop();
-        }
-        newFastInputs.push(newGroupStr.join(' '));
-      }
-      setFastInputs(newFastInputs);
-      
       setOpenSections({ keyboard: false, click: true, scan: false });
     }
-  };
+  }, [formData.totalQuestions]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -337,7 +323,8 @@ export function EditExamForm({ initialExam }: { initialExam: any }) {
       if (res.ok && data.success) {
         setSaveSuccess(true);
         window.scrollTo({ top: 0, behavior: 'smooth' });
-        setTimeout(() => {
+        if (redirectTimerRef.current) clearTimeout(redirectTimerRef.current);
+        redirectTimerRef.current = setTimeout(() => {
           router.push(`/teacher/exams/${initialExam.id}`);
           router.refresh();
         }, 2000);
@@ -353,11 +340,11 @@ export function EditExamForm({ initialExam }: { initialExam: any }) {
 
   return (
     <div className="container py-8 relative">
-      <div className="flex items-center gap-4 mb-8">
-        <Link href="/teacher" className="btn btn-secondary px-2">
+      <div className="flex items-center gap-4" style={{ flexWrap: 'wrap', marginBottom: '1.5rem' }}>
+        <Link href="/teacher" className="btn btn-secondary" style={{ padding: '0.45rem 0.65rem', minHeight: '38px', minWidth: '38px' }}>
           <ArrowLeft size={20} />
         </Link>
-        <h1 className="m-0 flex-1">編輯試卷</h1>
+        <h1 style={{ margin: 0, flex: '1 1 200px' }}>編輯試卷</h1>
       </div>
 
       {saveSuccess && (
@@ -456,23 +443,23 @@ export function EditExamForm({ initialExam }: { initialExam: any }) {
           <p className="text-sm text-warning m-0">註：若修改標準答案或配分，系統將自動為「已繳交」的學生重新批改並更新成績。</p>
         </div>
 
-        <div className="card mb-8 p-0 overflow-hidden">
+        <div className="card exam-accordion-card">
           <button 
             type="button"
-            className="w-full p-4 flex justify-between items-center bg-secondary/10 hover:bg-secondary/30 transition-colors text-left border-b border-transparent"
-            style={{ borderBottomColor: openSections.keyboard ? 'var(--border)' : 'transparent' }}
+            className="w-full p-4 flex justify-between items-center"
+            style={{ textAlign: 'left', borderBottom: openSections.keyboard ? '1px solid var(--border)' : '1px solid transparent', backgroundColor: 'var(--surface-subtle)', minHeight: '52px' }}
             onClick={() => toggleSection('keyboard')}
           >
-            <h2 className="m-0 text-lg text-foreground">鍵盤快速輸入答案</h2>
-            <span className="text-foreground/50">{openSections.keyboard ? '▼' : '▶'}</span>
+            <h2 style={{ margin: 0, fontSize: '1.1rem', color: 'var(--foreground)' }}>鍵盤快速輸入答案</h2>
+            <span style={{ color: 'var(--muted-foreground)' }}>{openSections.keyboard ? '▼' : '▶'}</span>
           </button>
           
           {openSections.keyboard && (
             <div className="p-4">
-              <p className="text-sm text-foreground opacity-80 mb-4">
+              <p style={{ fontSize: '0.875rem', color: 'var(--foreground)', opacity: 0.8, marginBottom: '1rem' }}>
                 以 5 題為一個單位，支援數字 (1=A, 2=B, 3=C...) 或字母 (A~E)。請以「空格」區隔每題答案，連續輸入不加空格即代表複選 (例如：12 代表 A與B)。若某題有多種可能解答皆給分，可使用「/」區隔 (例如：A/B/AB 代表選A、選B或同時選AB皆可)。當輸入滿該區塊對應的題數並按下空格，系統將自動跳到下一格。
               </p>
-              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-4">
+              <div className="exam-fast-grid">
                 {fastInputs.map((val, idx) => {
                   const startQ = idx * 5 + 1;
                   const endQ = Math.min(startQ + 4, formData.totalQuestions);
@@ -480,12 +467,11 @@ export function EditExamForm({ initialExam }: { initialExam: any }) {
                   
                   return (
                     <div key={idx} className="flex flex-col items-center">
-                      <span className="text-xs mb-1 opacity-70">{startQ}-{endQ}</span>
+                      <span style={{ fontSize: '0.78rem', marginBottom: '0.25rem', opacity: 0.7 }}>{startQ}-{endQ}</span>
                       <input
                         ref={el => { inputRefs.current[idx] = el; }}
                         type="text"
-                        className="text-center font-mono tracking-widest text-lg w-full max-w-[100px]"
-                        style={{ backgroundColor: 'var(--background)' }}
+                        style={{ backgroundColor: 'var(--background)', textAlign: 'center', fontFamily: 'monospace', letterSpacing: '0.1em', fontSize: '1.05rem', width: '100%', maxWidth: '120px' }}
                         value={val}
                         onChange={(e) => handleFastInputChange(idx, e.target.value)}
                         onKeyDown={(e) => handleFastInputKeyDown(e, idx)}
@@ -498,15 +484,15 @@ export function EditExamForm({ initialExam }: { initialExam: any }) {
           )}
         </div>
 
-        <div className="card mb-8 p-0 overflow-hidden">
+        <div className="card exam-accordion-card">
           <button 
             type="button"
-            className="w-full p-4 flex justify-between items-center bg-secondary/10 hover:bg-secondary/30 transition-colors text-left border-b border-transparent"
-            style={{ borderBottomColor: openSections.click ? 'var(--border)' : 'transparent' }}
+            className="w-full p-4 flex justify-between items-center"
+            style={{ textAlign: 'left', borderBottom: openSections.click ? '1px solid var(--border)' : '1px solid transparent', backgroundColor: 'var(--surface-subtle)', minHeight: '52px' }}
             onClick={() => toggleSection('click')}
           >
-            <h2 className="m-0 text-lg text-foreground">點選快速設定答案</h2>
-            <span className="text-foreground/50">{openSections.click ? '▼' : '▶'}</span>
+            <h2 style={{ margin: 0, fontSize: '1.1rem', color: 'var(--foreground)' }}>點選快速設定答案</h2>
+            <span style={{ color: 'var(--muted-foreground)' }}>{openSections.click ? '▼' : '▶'}</span>
           </button>
           
           {openSections.click && (
@@ -518,57 +504,17 @@ export function EditExamForm({ initialExam }: { initialExam: any }) {
                   if (columnQuestions.length === 0) return null;
                   
                   return (
-                  <div key={colIndex} style={{ display: 'flex', flexDirection: 'column', gap: '6px', minWidth: '220px' }}>
+                  <div key={colIndex} className="exam-question-col">
                     {columnQuestions.map((q) => (
-                      <div key={q.number} style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '4px', borderRadius: '6px' }} className="hover:bg-secondary-hover transition-colors group">
-                        <input
-                          ref={el => { pointsInputRefs.current[q.number - 1] = el; }}
-                          type="number"
-                          placeholder="配分"
-                          style={{ width: '50px', padding: '2px 4px', fontSize: '12px', textAlign: 'center', borderRadius: '4px', border: '1px solid var(--border)', backgroundColor: 'var(--background)' }}
-                          value={q.points}
-                          onChange={(e) => updatePoints(q.number - 1, e.target.value)}
-                          onKeyDown={(e) => handlePointKeyDown(e, q.number - 1)}
-                        />
-                        
-                        <span style={{ fontWeight: 'bold', width: '24px', textAlign: 'right', fontSize: '14px' }}>{q.number}.</span>
-                        
-                        <div style={{ display: 'flex', gap: '6px', marginLeft: '4px' }}>
-                          {['A', 'B', 'C', 'D', 'E'].map(opt => {
-                            const isSelected = q.correctAnswers.includes(opt);
-                            return (
-                              <button
-                                key={opt}
-                                type="button"
-                                onClick={() => toggleAnswer(q.number - 1, opt)}
-                                style={{
-                                  width: '26px',
-                                  height: '26px',
-                                  borderRadius: '50%',
-                                  border: `2px solid ${isSelected ? 'var(--primary)' : 'var(--border)'}`,
-                                  backgroundColor: isSelected ? 'var(--primary)' : 'transparent',
-                                  color: isSelected ? 'white' : 'var(--foreground)',
-                                  display: 'flex',
-                                  alignItems: 'center',
-                                  justifyContent: 'center',
-                                  fontSize: '12px',
-                                  fontWeight: 'bold',
-                                  cursor: 'pointer',
-                                  opacity: isSelected ? 1 : 0.6,
-                                  transform: isSelected ? 'scale(1.15)' : 'scale(1)',
-                                  transition: 'all 0.15s ease-in-out',
-                                  boxShadow: isSelected ? '0 2px 4px rgba(0,0,0,0.1)' : 'none'
-                                }}
-                              >
-                                {opt}
-                              </button>
-                            );
-                          })}
-                        </div>
-                        {q.correctAnswers.length > 1 && (
-                          <span style={{ fontSize: '10px', color: 'var(--warning)', marginLeft: '4px', fontWeight: 'bold' }}>複選</span>
-                        )}
-                      </div>
+                      <QuestionRow
+                        key={q.number}
+                        q={q}
+                        qIndex={q.number - 1}
+                        onToggleAnswer={toggleAnswer}
+                        onUpdatePoints={updatePoints}
+                        onPointKeyDown={handlePointKeyDown}
+                        pointsInputRef={el => { pointsInputRefs.current[q.number - 1] = el; }}
+                      />
                     ))}
                   </div>
                   );
@@ -578,26 +524,26 @@ export function EditExamForm({ initialExam }: { initialExam: any }) {
           )}
         </div>
 
-        <div className="card mb-8 p-0 overflow-hidden">
+        <div className="card exam-accordion-card">
           <button 
             type="button"
-            className="w-full p-4 flex justify-between items-center bg-secondary/10 hover:bg-secondary/30 transition-colors text-left border-b border-transparent"
-            style={{ borderBottomColor: openSections.scan ? 'var(--border)' : 'transparent' }}
+            className="w-full p-4 flex justify-between items-center"
+            style={{ textAlign: 'left', borderBottom: openSections.scan ? '1px solid var(--border)' : '1px solid transparent', backgroundColor: 'var(--surface-subtle)', minHeight: '52px' }}
             onClick={() => toggleSection('scan')}
           >
-            <h2 className="m-0 text-lg flex items-center gap-2 text-foreground">
+            <h2 style={{ margin: 0, fontSize: '1.1rem', display: 'flex', alignItems: 'center', gap: '0.5rem', color: 'var(--foreground)' }}>
               <Camera size={20} className="text-success" />
               掃描標準答案卡建立答案
             </h2>
-            <span className="text-foreground/50">{openSections.scan ? '▼' : '▶'}</span>
+            <span style={{ color: 'var(--muted-foreground)' }}>{openSections.scan ? '▼' : '▶'}</span>
           </button>
           
           {openSections.scan && (
             <div className="p-4 bg-background">
-              <p className="text-sm text-foreground opacity-80 mb-4">
+              <p style={{ fontSize: '0.875rem', color: 'var(--foreground)', opacity: 0.8, marginBottom: '1rem' }}>
                 請將標準答案卡對準鏡頭，系統將自動辨識塗卡內容並為您填入標準答案。
               </p>
-              <div className="relative rounded-lg overflow-hidden border border-border bg-black max-w-lg mx-auto">
+              <div style={{ position: 'relative', borderRadius: '10px', overflow: 'hidden', border: '1px solid var(--border)', backgroundColor: '#000', maxWidth: '32rem', margin: '0 auto' }}>
                 <OMRScanner onScanComplete={handleScanComplete} />
               </div>
             </div>
@@ -605,25 +551,25 @@ export function EditExamForm({ initialExam }: { initialExam: any }) {
         </div>
 
         {/* ── Option Mappings ── */}
-        <div className="card mb-8">
-          <div className="flex items-center justify-between mb-4">
-            <h2 className="m-0 text-foreground">選項轉換</h2>
-            <label className="flex items-center gap-2 cursor-pointer text-sm select-none">
+        <div className="card" style={{ marginBottom: '1.5rem' }}>
+          <div className="exam-mapping-header">
+            <h2 style={{ margin: 0, color: 'var(--foreground)' }}>選項轉換</h2>
+            <label style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', cursor: 'pointer', fontSize: '0.88rem', userSelect: 'none' }}>
               <input
                 type="checkbox"
-                className="accent-primary w-4 h-4 cursor-pointer"
+                style={{ width: '18px', height: '18px', accentColor: 'var(--primary)', cursor: 'pointer' }}
                 checked={showOptionMappings}
                 onChange={e => setShowOptionMappings(e.target.checked)}
               />
               顯示在學生數位答案卡
             </label>
           </div>
-          <p className="text-sm opacity-70 mb-4">
+          <p style={{ fontSize: '0.85rem', opacity: 0.7, marginBottom: '1rem' }}>
             讓學生在只有 A–E 選項的答案卡上填入額外選項（F–J）。每一行格式為「代號=對應選項」，例如 F=AB 代表選 F 等同於同時選 A 與 B。
           </p>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.75rem' }}>
             {optionMappings.map((mapping, idx) => (
-              <div key={idx} style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+              <div key={idx} style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
                 <input
                   type="text"
                   value={mapping}
@@ -637,7 +583,7 @@ export function EditExamForm({ initialExam }: { initialExam: any }) {
                 <button
                   type="button"
                   onClick={() => setOptionMappings(prev => prev.filter((_, i) => i !== idx))}
-                  style={{ color: 'var(--danger)', opacity: 0.7, padding: '0.2rem', borderRadius: '4px', lineHeight: 1 }}
+                  style={{ color: 'var(--danger)', opacity: 0.8, padding: '0.35rem', minWidth: '34px', minHeight: '34px', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', borderRadius: '6px', lineHeight: 1 }}
                   title="移除"
                 >✕</button>
               </div>
@@ -646,14 +592,14 @@ export function EditExamForm({ initialExam }: { initialExam: any }) {
               type="button"
               onClick={() => setOptionMappings(prev => [...prev, ''])}
               className="btn btn-secondary"
-              style={{ padding: '0.4rem 0.9rem', fontSize: '0.9rem' }}
+              style={{ padding: '0.4rem 0.9rem', fontSize: '0.9rem', minHeight: '38px' }}
             >+ 新增</button>
           </div>
         </div>
 
-        <div className="flex justify-end gap-4 sticky bottom-4 bg-secondary p-4 rounded-lg border shadow-lg" style={{ borderColor: 'var(--border)', zIndex: 10 }}>
-          <Link href="/teacher" className="btn btn-secondary">取消</Link>
-          <button type="submit" className="btn btn-primary flex items-center gap-2" disabled={loading}>
+        <div className="flex justify-end gap-4 sticky bottom-4 bg-secondary p-4 rounded-lg border shadow-lg" style={{ borderColor: 'var(--border)', zIndex: 10, flexWrap: 'wrap' }}>
+          <Link href="/teacher" className="btn btn-secondary" style={{ minHeight: '42px' }}>取消</Link>
+          <button type="submit" className="btn btn-primary flex items-center gap-2" style={{ minHeight: '42px' }} disabled={loading}>
             <Save size={18} />
             {loading ? '儲存中...' : '儲存更新'}
           </button>

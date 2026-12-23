@@ -90,6 +90,16 @@ function parseAnswerList(raw: unknown, separator: string): string {
   }
 }
 
+function normalizeSeat(seatNumber: unknown): string {
+  const raw = String(seatNumber ?? '').trim();
+  return raw ? raw.padStart(2, '0') : '';
+}
+
+function getStudentKey(seatNumber: unknown, name: string): string {
+  const seat = normalizeSeat(seatNumber);
+  return seat ? `${seat}__${name}` : name;
+}
+
 // ── Hoisted Static Styles ──
 
 const ROOT_STYLE: CSSProperties = {
@@ -112,12 +122,6 @@ const HEADER_WRAPPER_STYLE: CSSProperties = {
   marginBottom: '0.65rem',
 };
 
-const HEADER_ROW_STYLE: CSSProperties = {
-  display: 'flex',
-  alignItems: 'center',
-  justifyContent: 'space-between',
-};
-
 const HEADER_TITLE_STYLE: CSSProperties = {
   margin: 0,
   display: 'flex',
@@ -130,9 +134,10 @@ const SETTINGS_BUTTON_STYLE: CSSProperties = {
   display: 'inline-flex',
   alignItems: 'center',
   gap: '0.35rem',
-  padding: '0.3rem 0.75rem',
+  padding: '0.35rem 0.75rem',
+  minHeight: '34px',
   borderRadius: '8px',
-  fontSize: '0.75rem',
+  fontSize: '0.78rem',
   fontWeight: 600,
   backgroundColor: 'var(--primary)',
   color: 'white',
@@ -140,6 +145,7 @@ const SETTINGS_BUTTON_STYLE: CSSProperties = {
   border: 'none',
   boxShadow: 'var(--shadow-sm)',
   transition: 'opacity 0.2s',
+  whiteSpace: 'nowrap',
 };
 
 const EMPTY_STUDENTS_STYLE: CSSProperties = {
@@ -154,13 +160,6 @@ const GRID_SCROLL_CONTAINER_STYLE: CSSProperties = {
   overflowY: 'auto',
   overscrollBehavior: 'contain',
   WebkitOverflowScrolling: 'touch',
-};
-
-const GRID_STYLE: CSSProperties = {
-  display: 'grid',
-  gridTemplateColumns: 'repeat(4, 1fr)',
-  gap: '0.4rem',
-  alignContent: 'start',
 };
 
 const CARD_ROW_STYLE: CSSProperties = {
@@ -223,12 +222,6 @@ const MISSING_BADGE_STYLE: CSSProperties = {
   opacity: 0.4,
   padding: '0.1rem 0.2rem',
   flexShrink: 0,
-};
-
-const DUAL_CARDS_GRID_STYLE: CSSProperties = {
-  display: 'grid',
-  gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
-  gap: '0.6rem',
 };
 
 const DETAILS_OVERLAY_STYLE: CSSProperties = {
@@ -383,7 +376,7 @@ const DualCountdownCards = memo(function DualCountdownCards({
   const bodyPadding = inModal ? '0.6rem' : '0.85rem';
 
   return (
-    <div style={DUAL_CARDS_GRID_STYLE}>
+    <div className="dual-countdown-grid">
       {/* Left Card: 正常繳交 */}
       <div
         style={{
@@ -626,7 +619,7 @@ const StudentGridItem = memo(function StudentGridItem({
   return (
     <div
       onClick={() => onSelect(student)}
-      className={cardClass}
+      className={`${cardClass} student-status-tile`}
       style={{
         backgroundColor:
           status === 'submitted'
@@ -725,10 +718,10 @@ const StudentGrid = memo(function StudentGrid({
 
   return (
     <div className="custom-scrollbar" style={GRID_SCROLL_CONTAINER_STYLE}>
-      <div style={GRID_STYLE}>
+      <div className="student-status-grid">
         {students.map((st) => (
           <StudentGridItem
-            key={st.name}
+            key={getStudentKey(st.seatNumber, st.name)}
             student={st}
             showScores={showScores}
             onSelect={onSelectStudent}
@@ -790,7 +783,7 @@ const StudentDetailsModal = memo(function StudentDetailsModal({
           </div>
           <button
             onClick={onClose}
-            style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--foreground)', opacity: 0.7, padding: '0.25rem' }}
+            style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--foreground)', opacity: 0.7, padding: '0.35rem', minWidth: '36px', minHeight: '36px', display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}
           >
             <X size={24} />
           </button>
@@ -852,6 +845,8 @@ const StudentDetailsModal = memo(function StudentDetailsModal({
             display: 'flex',
             justifyContent: 'space-between',
             alignItems: 'center',
+            flexWrap: 'wrap',
+            gap: '0.5rem',
             flexShrink: 0,
           }}
         >
@@ -974,14 +969,14 @@ const SettingsModal = memo(function SettingsModal({
           </div>
           <button
             onClick={onClose}
-            style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--foreground)', opacity: 0.7, padding: '0.2rem' }}
+            style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--foreground)', opacity: 0.7, padding: '0.35rem', minWidth: '36px', minHeight: '36px', display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}
           >
             <X size={24} />
           </button>
         </div>
 
         {/* Modal Body */}
-        <div className="custom-scrollbar" style={{ padding: '1.4rem', display: 'flex', flexDirection: 'column', gap: '1.25rem', fontSize: '1.25rem', overflowY: 'auto' }}>
+        <div className="custom-scrollbar settings-modal-body">
           {isExamEnded && (
             <div
               style={{
@@ -991,7 +986,7 @@ const SettingsModal = memo(function SettingsModal({
                 border: '1px solid var(--border)',
               }}
             >
-              <div style={{ fontSize: '1rem', fontWeight: 700, color: 'var(--muted-foreground)', marginBottom: '0.6rem' }}>
+              <div style={{ fontSize: '0.95rem', fontWeight: 700, color: 'var(--muted-foreground)', marginBottom: '0.6rem' }}>
                 作答時間狀態（考試已終止，可在此調整截止時間以重啟考試）
               </div>
               <DualCountdownCards
@@ -1006,7 +1001,7 @@ const SettingsModal = memo(function SettingsModal({
             </div>
           )}
 
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '1rem' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(240px, 100%), 1fr))', gap: '1rem' }}>
             <DateTimePicker
               label="開始時間"
               value={startTime}
@@ -1026,35 +1021,27 @@ const SettingsModal = memo(function SettingsModal({
           {/* 補交設定區塊 */}
           <div
             style={{
-              padding: '1.1rem',
+              padding: '1rem',
               backgroundColor: 'var(--background)',
               borderRadius: '10px',
               border: '1px solid var(--border)',
               display: 'flex',
               flexDirection: 'column',
-              gap: '1rem',
+              gap: '0.85rem',
             }}
           >
-            <label style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', cursor: 'pointer', fontWeight: 700, fontSize: '1.25rem' }}>
+            <label style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', cursor: 'pointer', fontWeight: 700 }}>
               <input
                 type="checkbox"
                 checked={allowLateSubmission}
                 onChange={(e) => onChangeAllowLate(e.target.checked)}
-                style={{ width: '22px', height: '22px', accentColor: 'var(--primary)', cursor: 'pointer' }}
+                style={{ width: '22px', height: '22px', accentColor: 'var(--primary)', cursor: 'pointer', flexShrink: 0 }}
               />
               允許截止時間後補交
             </label>
 
             {allowLateSubmission && (
-              <div
-                style={{
-                  display: 'flex',
-                  flexDirection: 'column',
-                  gap: '1rem',
-                  paddingLeft: '1.2rem',
-                  borderLeft: '3px solid var(--warning)',
-                }}
-              >
+              <div className="settings-modal-indent">
                 <DateTimePicker
                   label="補交截止時間"
                   value={lateDeadline}
@@ -1062,12 +1049,12 @@ const SettingsModal = memo(function SettingsModal({
                   icon={<AlertTriangle size={18} style={{ color: 'var(--warning)' }} />}
                   large={true}
                 />
-                <label style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', cursor: 'pointer', fontSize: '1.15rem' }}>
+                <label style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', cursor: 'pointer' }}>
                   <input
                     type="checkbox"
                     checked={lateMarkEnabled}
                     onChange={(e) => onChangeLateMark(e.target.checked)}
-                    style={{ width: '20px', height: '20px', accentColor: 'var(--warning)', cursor: 'pointer' }}
+                    style={{ width: '20px', height: '20px', accentColor: 'var(--warning)', cursor: 'pointer', flexShrink: 0 }}
                   />
                   標記遲交並扣5分
                 </label>
@@ -1078,7 +1065,7 @@ const SettingsModal = memo(function SettingsModal({
           {/* 手動補交開關 */}
           <div
             style={{
-              padding: '1.1rem',
+              padding: '1rem',
               backgroundColor: 'var(--background)',
               borderRadius: '10px',
               border: '1px solid var(--border)',
@@ -1087,22 +1074,22 @@ const SettingsModal = memo(function SettingsModal({
               gap: '0.8rem',
             }}
           >
-            <label style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', cursor: 'pointer', fontWeight: 700, fontSize: '1.25rem' }}>
+            <label style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', cursor: 'pointer', fontWeight: 700 }}>
               <input
                 type="checkbox"
                 checked={extraOpen}
                 onChange={(e) => onChangeExtraOpen(e.target.checked)}
-                style={{ width: '22px', height: '22px', accentColor: 'var(--primary)', cursor: 'pointer' }}
+                style={{ width: '22px', height: '22px', accentColor: 'var(--primary)', cursor: 'pointer', flexShrink: 0 }}
               />
               開啟補交 (手動覆寫開關)
             </label>
             {extraOpen && (
-              <label style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', cursor: 'pointer', paddingLeft: '1.6rem', fontSize: '1.15rem' }}>
+              <label style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', cursor: 'pointer', paddingLeft: '1.2rem' }}>
                 <input
                   type="checkbox"
                   checked={lateMarkEnabled}
                   onChange={(e) => onChangeLateMark(e.target.checked)}
-                  style={{ width: '20px', height: '20px', accentColor: 'var(--warning)', cursor: 'pointer' }}
+                  style={{ width: '20px', height: '20px', accentColor: 'var(--warning)', cursor: 'pointer', flexShrink: 0 }}
                 />
                 標記遲交並扣5分
               </label>
@@ -1135,7 +1122,7 @@ const SettingsModal = memo(function SettingsModal({
 
 // ── Main Component ──
 
-export function RealtimeStats({
+export const RealtimeStats = memo(function RealtimeStats({
   examId,
   submissions,
   checkins,
@@ -1321,7 +1308,7 @@ export function RealtimeStats({
     return map;
   }, [questions]);
 
-  // Memoize combined student list
+  // Memoize combined student list keyed by composite seat+name (prevents same-name collisions)
   const allStudents = useMemo<StudentEntry[]>(() => {
     if (classStudents.length === 0) {
       return submissions.map((s) => ({
@@ -1333,12 +1320,28 @@ export function RealtimeStats({
       }));
     }
 
-    const submittedMap = new Map(submissions.map((s) => [s.studentName, s]));
-    const checkinMap = new Map(checkins.map((c) => [c.studentName, c]));
+    const submittedMap = new Map<string, any>();
+    const submittedByName = new Map<string, any>();
+    for (const s of submissions) {
+      submittedMap.set(getStudentKey(s.seatNumber, s.studentName), s);
+      if (!normalizeSeat(s.seatNumber)) {
+        submittedByName.set(s.studentName, s);
+      }
+    }
+
+    const checkinMap = new Map<string, any>();
+    const checkinByName = new Map<string, any>();
+    for (const c of checkins) {
+      checkinMap.set(getStudentKey(c.seatNumber, c.studentName), c);
+      if (!normalizeSeat(c.seatNumber)) {
+        checkinByName.set(c.studentName, c);
+      }
+    }
 
     return classStudents.map((cs) => {
-      const sub = submittedMap.get(cs.name) ?? null;
-      const ci = checkinMap.get(cs.name) ?? null;
+      const key = getStudentKey(cs.seatNumber, cs.name);
+      const sub = submittedMap.get(key) ?? submittedByName.get(cs.name) ?? null;
+      const ci = checkinMap.get(key) ?? checkinByName.get(cs.name) ?? null;
       return {
         name: cs.name,
         seatNumber: cs.seatNumber,
@@ -1383,10 +1386,19 @@ export function RealtimeStats({
     try {
       const targetId = studentDetailsTarget.submission.id;
       const targetName = studentDetailsTarget.name;
+      const targetSeat = normalizeSeat(studentDetailsTarget.seatNumber);
       const res = await fetch(`/api/exams/${examId}/submissions/${targetId}`, { method: 'DELETE' });
       if (res.ok) {
         onSubmissionsChange(submissions.filter((s) => s.id !== targetId));
-        onCheckinsChange(checkins.filter((c) => c.studentName !== targetName));
+        onCheckinsChange(
+          checkins.filter((c) => {
+            const cSeat = normalizeSeat(c.seatNumber);
+            if (targetSeat && cSeat) {
+              return !(cSeat === targetSeat && c.studentName === targetName);
+            }
+            return c.studentName !== targetName;
+          })
+        );
         setStudentDetailsTarget(null);
       } else {
         alert('刪除失敗');
@@ -1400,20 +1412,32 @@ export function RealtimeStats({
 
   const handleStartTimeChange = useCallback(
     (v: string) => {
+      if (v && deadline && new Date(v) >= new Date(deadline)) {
+        alert('開始時間必須早於截止時間！');
+        return;
+      }
       const prev = startTime;
       setStartTime(v);
       saveSettings({ startTime: v }, () => setStartTime(prev));
     },
-    [startTime, saveSettings]
+    [startTime, deadline, saveSettings]
   );
 
   const handleDeadlineChange = useCallback(
     (v: string) => {
+      if (v && startTime && new Date(v) <= new Date(startTime)) {
+        alert('截止時間必須晚於開始時間！');
+        return;
+      }
+      if (v && allowLateSubmission && lateDeadline && new Date(v) >= new Date(lateDeadline)) {
+        alert('截止時間必須早於補交截止時間！請先調整或清除補交截止時間');
+        return;
+      }
       const prev = deadline;
       setDeadline(v);
       saveSettings({ deadline: v }, () => setDeadline(prev));
     },
-    [deadline, saveSettings]
+    [startTime, deadline, allowLateSubmission, lateDeadline, saveSettings]
   );
 
   const handleAllowLateChange = useCallback(
@@ -1492,8 +1516,8 @@ export function RealtimeStats({
 
       {/* ── Header: 領取答案卡和繳交名單 ── */}
       <div style={HEADER_WRAPPER_STYLE}>
-        <div style={HEADER_ROW_STYLE}>
-          <h3 style={HEADER_TITLE_STYLE}>
+        <div className="realtime-header-row">
+          <h3 style={{ ...HEADER_TITLE_STYLE, flexWrap: 'wrap' }}>
             <Users size={18} /> {PANEL_TITLE}
             <button onClick={handleToggleScores} style={toggleScoreBtnStyle}>
               {showScores ? <Eye size={12} /> : <EyeOff size={12} />}
@@ -1558,4 +1582,4 @@ export function RealtimeStats({
       )}
     </div>
   );
-}
+});

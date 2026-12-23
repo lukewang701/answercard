@@ -9,7 +9,7 @@ export async function POST(
   const { id } = await params;
   try {
     const data = await request.json();
-    const { studentInfo, answers, submittedBy } = data;
+    const { studentInfo, answers, submittedBy, checkinId, deviceId } = data;
 
     const exam = await prisma.exam.findUnique({
       where: { id },
@@ -17,6 +17,23 @@ export async function POST(
     });
 
     if (!exam) return NextResponse.json({ error: 'Exam not found' }, { status: 404 });
+
+    // ── Check-in ownership validation (prevent recalled/invalid devices submitting) ──
+    if (submittedBy === 'student-digital' && checkinId) {
+      const checkin = await prisma.checkIn.findUnique({
+        where: { id: checkinId },
+      });
+      if (
+        !checkin ||
+        checkin.examId !== exam.id ||
+        (deviceId && checkin.deviceId && checkin.deviceId !== deviceId)
+      ) {
+        return NextResponse.json(
+          { success: false, error: '此張答案卡已被收回或已失效，請重新領取' },
+          { status: 403 }
+        );
+      }
+    }
 
     // ── Timing check ──────────────────────────────────────────────────────────
     const { phase } = deriveExamPhase(exam, Date.now(), GRACE_PERIOD_MS);
@@ -44,7 +61,12 @@ export async function POST(
       : 0;
 
     let rawScore = 0;
-    const processedAnswers = [];
+    const processedAnswers: Array<{
+      number: number;
+      selectedAnswers: string;
+      isCorrect: boolean;
+      pointsEarned: number;
+    }> = [];
 
     for (const ans of answers) {
       const question = exam.questions.find(q => q.number === ans.number);
@@ -84,24 +106,46 @@ export async function POST(
     const totalScore = Math.round(Math.max(0, rawScore - latePenalty));
     rawScore = Math.round(rawScore);
 
-    const submission = await prisma.submission.create({
-      data: {
-        examId: exam.id,
-        year: studentInfo.year,
-        class: studentInfo.class,
-        seatNumber: studentInfo.seatNumber,
-        studentName: studentInfo.name || '',
-        totalScore,
-        rawScore: isLate ? rawScore : null,
-        isLate,
-        latePenalty,
-        submittedBy,
-        answers: { create: processedAnswers }
+    const { submission, duplicate } = await prisma.$transaction(async (tx) => {
+      if (
+        submittedBy === 'student-digital' &&
+        studentInfo?.class &&
+        studentInfo?.seatNumber
+      ) {
+        const existing = await tx.submission.findFirst({
+          where: {
+            examId: exam.id,
+            class: studentInfo.class,
+            seatNumber: studentInfo.seatNumber,
+          },
+          orderBy: { submittedAt: 'desc' },
+        });
+        if (existing) {
+          return { submission: existing, duplicate: true };
+        }
       }
+
+      const created = await tx.submission.create({
+        data: {
+          examId: exam.id,
+          year: studentInfo.year,
+          class: studentInfo.class,
+          seatNumber: studentInfo.seatNumber,
+          studentName: studentInfo.name || '',
+          totalScore,
+          rawScore: isLate ? rawScore : null,
+          isLate,
+          latePenalty,
+          submittedBy,
+          answers: { create: processedAnswers }
+        }
+      });
+      return { submission: created, duplicate: false };
     });
 
     return NextResponse.json({
       success: true,
+      ...(duplicate ? { duplicate: true } : {}),
       submission: {
         ...submission,
         exam: { name: exam.name, totalScore: exam.totalScore }

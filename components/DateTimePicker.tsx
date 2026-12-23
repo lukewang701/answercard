@@ -38,57 +38,47 @@ function daysInMonth(year: number, month: number) {
   return new Date(year, month, 0).getDate();
 }
 
-export function DateTimePicker({ label, value, onChange, icon, large = false }: DateTimePickerProps) {
-  const [open, setOpen] = useState(false);
-  const now = new Date();
+const INPUT_STYLE: React.CSSProperties = {
+  padding: '0.6rem 0.8rem',
+  borderRadius: '8px',
+  border: '1px solid var(--border)',
+  background: 'var(--secondary)',
+  color: 'var(--foreground)',
+  fontSize: '1.1rem',
+  cursor: 'pointer',
+  width: '100%',
+  boxSizing: 'border-box',
+  fontFamily: 'inherit',
+};
 
-  const initial = parseValue(value) ?? {
+function getInitialParts(value: string) {
+  const p = parseValue(value);
+  if (p) return p;
+  const now = new Date();
+  return {
     year: now.getFullYear(),
     month: now.getMonth() + 1,
     day: now.getDate(),
     hour: now.getHours(),
     minute: now.getMinutes(),
   };
+}
 
-  const [year, setYear] = useState(initial.year);
-  const [month, setMonth] = useState(initial.month);
-  const [day, setDay] = useState(initial.day);
-  const [hour, setHour] = useState(initial.hour);
-  const [minute, setMinute] = useState(initial.minute);
+export function DateTimePicker({ label, value, onChange, icon, large = false }: DateTimePickerProps) {
+  const [open, setOpen] = useState(false);
+  const [parts, setParts] = useState(() => getInitialParts(value));
+  const { year, month, day, hour, minute } = parts;
 
   // Sync state when value prop changes externally
   useEffect(() => {
     const p = parseValue(value);
     if (p) {
-      setYear(p.year);
-      setMonth(p.month);
-      setDay(p.day);
-      setHour(p.hour);
-      setMinute(p.minute);
+      setParts(p);
     }
   }, [value]);
 
-  // Clamp day when month/year changes
-  useEffect(() => {
-    const maxDay = daysInMonth(year, month);
-    if (day > maxDay) setDay(maxDay);
-  }, [year, month, day]);
-
   const handleOpen = () => {
-    // reset to current value when opening
-    const p = parseValue(value);
-    const base = p ?? {
-      year: now.getFullYear(),
-      month: now.getMonth() + 1,
-      day: now.getDate(),
-      hour: now.getHours(),
-      minute: now.getMinutes(),
-    };
-    setYear(base.year);
-    setMonth(base.month);
-    setDay(base.day);
-    setHour(base.hour);
-    setMinute(base.minute);
+    setParts(getInitialParts(value));
     setOpen(true);
   };
 
@@ -104,21 +94,6 @@ export function DateTimePicker({ label, value, onChange, icon, large = false }: 
     setOpen(false);
   };
 
-  const inputStyle: React.CSSProperties = {
-    padding: '0.6rem 0.8rem',
-    borderRadius: '8px',
-    border: '1px solid var(--border)',
-    background: 'var(--secondary)',
-    color: 'var(--foreground)',
-    fontSize: '1.1rem',
-    cursor: 'pointer',
-    width: '100%',
-    boxSizing: 'border-box',
-    fontFamily: 'inherit'
-  };
-
-
-
   const isSet = !!value;
 
   return (
@@ -127,6 +102,7 @@ export function DateTimePicker({ label, value, onChange, icon, large = false }: 
       <button
         type="button"
         onClick={handleOpen}
+        className="datetime-picker-trigger"
         style={{
           display: 'flex', alignItems: 'center', gap: large ? '0.5rem' : '0.35rem',
           padding: large ? '0.45rem 0.85rem' : '0.2rem 0.55rem', borderRadius: large ? '8px' : '6px',
@@ -138,7 +114,7 @@ export function DateTimePicker({ label, value, onChange, icon, large = false }: 
           boxShadow: isSet ? 'var(--shadow-sm)' : 'none',
         }}
       >
-        {icon ?? <Clock size={large ? 18 : 12} />}
+        {icon ?? <Clock size={large ? 18 : 12} style={{ flexShrink: 0 }} />}
         <span style={{ fontWeight: isSet ? 700 : 500 }}>
           {label}：{formatDisplay(value)}
         </span>
@@ -152,25 +128,21 @@ export function DateTimePicker({ label, value, onChange, icon, large = false }: 
             position: 'fixed', inset: 0, zIndex: 9999,
             background: 'rgba(0,0,0,0.55)', backdropFilter: 'blur(4px)',
             display: 'flex', alignItems: 'center', justifyContent: 'center',
+            padding: '1rem',
           }}
         >
-          <div style={{
-            background: 'var(--card)',
-            color: 'var(--foreground)',
-            border: '1px solid var(--border)',
-            borderRadius: '16px',
-            padding: '1.75rem',
-            minWidth: '320px',
-            maxWidth: '90vw',
-            boxShadow: '0 20px 60px rgba(0,0,0,0.5)',
-          }}>
+          <div className="datetime-picker-modal">
             {/* Header */}
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.25rem' }}>
               <span style={{ fontWeight: 700, fontSize: '1rem', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
                 <Calendar size={16} style={{ color: 'var(--primary)' }} />
                 設定{label}
               </span>
-              <button type="button" onClick={() => setOpen(false)} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--foreground)', opacity: 0.5 }}>
+              <button
+                type="button"
+                onClick={() => setOpen(false)}
+                style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--foreground)', opacity: 0.65, padding: '0.35rem', minWidth: '36px', minHeight: '36px', display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}
+              >
                 <X size={18} />
               </button>
             </div>
@@ -187,12 +159,13 @@ export function DateTimePicker({ label, value, onChange, icon, large = false }: 
                   if (!e.target.value) return;
                   const d = new Date(e.target.value);
                   if (!isNaN(d.getTime())) {
-                    setYear(d.getFullYear());
-                    setMonth(d.getMonth() + 1);
-                    setDay(d.getDate());
+                    const nextYear = d.getFullYear();
+                    const nextMonth = d.getMonth() + 1;
+                    const nextDay = Math.min(d.getDate(), daysInMonth(nextYear, nextMonth));
+                    setParts(prev => ({ ...prev, year: nextYear, month: nextMonth, day: nextDay }));
                   }
                 }}
-                style={inputStyle}
+                style={INPUT_STYLE}
               />
             </div>
 
@@ -208,11 +181,10 @@ export function DateTimePicker({ label, value, onChange, icon, large = false }: 
                   if (!e.target.value) return;
                   const [h, m] = e.target.value.split(':');
                   if (h !== undefined && m !== undefined) {
-                    setHour(Number(h));
-                    setMinute(Number(m));
+                    setParts(prev => ({ ...prev, hour: Number(h), minute: Number(m) }));
                   }
                 }}
-                style={inputStyle}
+                style={INPUT_STYLE}
               />
             </div>
 

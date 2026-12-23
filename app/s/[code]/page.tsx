@@ -18,7 +18,7 @@ export default async function StudentExamPage({
   try {
     exam = await prisma.exam.findUnique({
       where: { shareCode: code.toUpperCase() },
-      select: { id: true, name: true, date: true, totalQuestions: true, targetClass: true, startTime: true, deadline: true, optionMappings: true, showOptionMappings: true, allowLateSubmission: true, lateDeadline: true }
+      select: { id: true, name: true, date: true, totalQuestions: true, targetClass: true, startTime: true, deadline: true, optionMappings: true, showOptionMappings: true, allowLateSubmission: true, lateDeadline: true, extraOpen: true }
     });
   } catch (err: any) {
     return (
@@ -57,9 +57,11 @@ export default async function StudentExamPage({
         totalQuestions={exam.totalQuestions}
         targetClass={exam.targetClass ?? ''}
         allowPaperScan={allowPaperScan}
+        startTime={exam.startTime ? exam.startTime.toISOString() : undefined}
         deadline={exam.deadline ? exam.deadline.toISOString() : undefined}
         allowLateSubmission={exam.allowLateSubmission}
         lateDeadline={exam.lateDeadline ? exam.lateDeadline.toISOString() : undefined}
+        extraOpen={exam.extraOpen}
         optionMappings={exam.showOptionMappings && exam.optionMappings ? JSON.parse(exam.optionMappings) : undefined}
       />
     </div>

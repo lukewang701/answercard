@@ -1,15 +1,23 @@
 'use client';
 
 import { useState } from 'react';
-import * as XLSX from 'xlsx';
-import jsPDF from 'jspdf';
-import autoTable from 'jspdf-autotable';
 import { FileSpreadsheet, FileText, Loader2 } from 'lucide-react';
+
+function uint8ArrayToBase64(bytes: Uint8Array): string {
+  const CHUNK_SIZE = 0x8000;
+  const chunks: string[] = [];
+  for (let i = 0; i < bytes.byteLength; i += CHUNK_SIZE) {
+    chunks.push(String.fromCharCode.apply(null, Array.from(bytes.subarray(i, i + CHUNK_SIZE))));
+  }
+  return btoa(chunks.join(''));
+}
 
 export function ExportClient({ exam, questionStats }: { exam: any, questionStats: any[] }) {
   const [isExportingPDF, setIsExportingPDF] = useState(false);
   
-  const handleExportExcel = () => {
+  const handleExportExcel = async () => {
+    const XLSX = await import('xlsx');
+
     // 1. Student scores sheet
     const scoreData = exam.submissions.map((sub: any, index: number) => {
       const penalty = sub.isLate ? (sub.latePenalty ?? 5) : 0;
@@ -52,20 +60,17 @@ export function ExportClient({ exam, questionStats }: { exam: any, questionStats
   const handleExportPDF = async () => {
     try {
       setIsExportingPDF(true);
+      const [{ default: jsPDF }, { default: autoTable }] = await Promise.all([
+        import('jspdf'),
+        import('jspdf-autotable'),
+      ]);
       const doc = new jsPDF();
       
       // Fetch Chinese font
       const fontUrl = 'https://cdn.jsdelivr.net/npm/noto-sans-tc@1.0.1/fonts/NotoSansTC-Regular.ttf';
       const response = await fetch(fontUrl);
       const buffer = await response.arrayBuffer();
-      
-      // Base64 encode the font array buffer
-      let binary = '';
-      const bytes = new Uint8Array(buffer);
-      for (let i = 0; i < bytes.byteLength; i++) {
-        binary += String.fromCharCode(bytes[i]);
-      }
-      const fontBase64 = btoa(binary);
+      const fontBase64 = uint8ArrayToBase64(new Uint8Array(buffer));
       
       doc.addFileToVFS('NotoSansTC-Regular.ttf', fontBase64);
       doc.addFont('NotoSansTC-Regular.ttf', 'NotoSansTC', 'normal');
@@ -81,6 +86,12 @@ export function ExportClient({ exam, questionStats }: { exam: any, questionStats
         ? ['Class', 'Seat', 'Name', 'Score', 'Percentage', 'Rank'] 
         : ['Class', 'Seat', 'Name', 'Score', 'Rank'];
 
+      // O(1) rank lookup map (exam.submissions came pre-sorted by score)
+      const rankMap = new Map<string, number>();
+      exam.submissions.forEach((s: any, i: number) => {
+        rankMap.set(s.id, i + 1);
+      });
+
       // Sort by seat number
       const sortedSubmissions = [...exam.submissions].sort((a, b) => {
         const seatA = parseInt(a.seatNumber) || 0;
@@ -88,9 +99,8 @@ export function ExportClient({ exam, questionStats }: { exam: any, questionStats
         return seatA - seatB;
       });
 
-      const tableData = sortedSubmissions.map((sub: any, index: number) => {
-        // Original rank in exam.submissions was index + 1 (since it came pre-sorted by score)
-        const rank = exam.submissions.findIndex((s: any) => s.id === sub.id) + 1;
+      const tableData = sortedSubmissions.map((sub: any) => {
+        const rank = rankMap.get(sub.id) ?? 0;
         
         const row = [
           `${sub.year}-${sub.class}`,
@@ -124,21 +134,21 @@ export function ExportClient({ exam, questionStats }: { exam: any, questionStats
   };
 
   return (
-    <div className="grid grid-cols-2 gap-8">
-      <div className="card text-center py-12 animate-fade-in" style={{ animationDelay: '0.1s' }}>
-        <FileSpreadsheet size={64} className="mx-auto mb-6 text-success" />
-        <h2 className="mb-4">匯出 Excel (完整資料)</h2>
-        <p className="mb-8 px-8">包含所有學生的詳細成績排名，以及各題目的答對率統計，適合老師後續做資料分析。</p>
-        <button onClick={handleExportExcel} className="btn btn-success py-3 px-8 text-lg">
+    <div className="export-cards-grid">
+      <div className="card export-card animate-fade-in" style={{ animationDelay: '0.1s' }}>
+        <FileSpreadsheet size={60} className="mx-auto text-success" style={{ display: 'block', marginBottom: '1.25rem' }} />
+        <h2 style={{ marginBottom: '0.85rem' }}>匯出 Excel (完整資料)</h2>
+        <p className="export-card-desc">包含所有學生的詳細成績排名，以及各題目的答對率統計，適合老師後續做資料分析。</p>
+        <button onClick={handleExportExcel} className="btn btn-success" style={{ padding: '0.75rem 1.75rem', fontSize: '1.05rem', minHeight: '46px' }}>
           下載 Excel 報表
         </button>
       </div>
 
-      <div className="card text-center py-12 animate-fade-in" style={{ animationDelay: '0.2s' }}>
-        <FileText size={64} className="mx-auto mb-6 text-danger" />
-        <h2 className="mb-4">匯出 PDF (快速列印)</h2>
-        <p className="mb-8 px-8">包含全班成績排名清單，排版最佳化，適合直接列印出來張貼或歸檔備查。</p>
-        <button onClick={handleExportPDF} disabled={isExportingPDF} className="btn btn-danger py-3 px-8 text-lg flex items-center justify-center gap-2 mx-auto">
+      <div className="card export-card animate-fade-in" style={{ animationDelay: '0.2s' }}>
+        <FileText size={60} className="mx-auto text-danger" style={{ display: 'block', marginBottom: '1.25rem' }} />
+        <h2 style={{ marginBottom: '0.85rem' }}>匯出 PDF (快速列印)</h2>
+        <p className="export-card-desc">包含全班成績排名清單，排版最佳化，適合直接列印出來張貼或歸檔備查。</p>
+        <button onClick={handleExportPDF} disabled={isExportingPDF} className="btn btn-danger flex items-center justify-center gap-2 mx-auto" style={{ padding: '0.75rem 1.75rem', fontSize: '1.05rem', minHeight: '46px' }}>
           {isExportingPDF ? (
             <><Loader2 className="animate-spin" size={20} /> 產生中...</>
           ) : (

@@ -30,13 +30,7 @@ export function ThemeToggle() {
     <button
       onClick={toggle}
       title={isLight ? '切換深色模式' : '切換淺色模式'}
-      style={{
-        display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
-        width: '2rem', height: '2rem', borderRadius: '50%',
-        background: 'var(--secondary)', border: '1px solid var(--border)',
-        color: 'var(--foreground)', cursor: 'pointer', flexShrink: 0,
-        transition: 'all 0.2s',
-      }}
+      className="theme-toggle-btn"
     >
       {isLight ? <Moon size={15} /> : <Sun size={15} />}
     </button>

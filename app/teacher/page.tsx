@@ -25,11 +25,11 @@ export default async function TeacherDashboard() {
   }
 
   return (
-    <div className="container py-8 max-w-6xl">
-      <div className="flex justify-between items-center mb-6">
-        <div>
-          <h2 className="text-2xl font-bold m-0" style={{ letterSpacing: '-0.02em', color: 'var(--foreground)' }}>試卷管理</h2>
-          <p className="text-xs opacity-60 m-0 mt-1">建立試卷、派發答題連結與管理收卷進度</p>
+    <div className="container py-8">
+      <div className="teacher-page-header">
+        <div style={{ minWidth: 0, flex: '1 1 200px' }}>
+          <h2 style={{ fontSize: '1.5rem', fontWeight: 700, margin: 0, letterSpacing: '-0.02em', color: 'var(--foreground)' }}>試卷管理</h2>
+          <p style={{ fontSize: '0.8rem', opacity: 0.65, margin: '0.25rem 0 0 0' }}>建立試卷、派發答題連結與管理收卷進度</p>
         </div>
         <Link 
           href="/teacher/exams/new" 
@@ -40,6 +40,9 @@ export default async function TeacherDashboard() {
             borderRadius: '9px',
             padding: '0.55rem 1.15rem',
             fontWeight: 600,
+            whiteSpace: 'nowrap',
+            flexShrink: 0,
+            minHeight: '40px',
           }}
         >
           <PlusCircle size={18} />
@@ -49,7 +52,7 @@ export default async function TeacherDashboard() {
 
       {exams.length === 0 ? (
         <div className="card text-center py-12">
-          <p className="mb-4">目前還沒有建立任何試卷</p>
+          <p style={{ marginBottom: '1rem' }}>目前還沒有建立任何試卷</p>
           <Link href="/teacher/exams/new" className="btn btn-primary">
             立即建立第一份試卷
           </Link>
