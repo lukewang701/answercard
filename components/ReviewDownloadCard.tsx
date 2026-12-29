@@ -30,6 +30,13 @@ export const ReviewDownloadCard = forwardRef<HTMLDivElement, { submission: any }
       .filter(Boolean)
       .join(' ');
 
+    // 格式化繳交時間（優先採用資料庫記錄的 submittedAt，確保與後台紀錄一致）
+    const submittedDate = submission.submittedAt ? new Date(submission.submittedAt) : null;
+    const timestampStr =
+      submittedDate && !Number.isNaN(submittedDate.getTime())
+        ? submittedDate.toLocaleString('zh-TW')
+        : new Date().toLocaleString('zh-TW');
+
     // 找出答錯的題目
     const wrongAnswers =
       answers?.filter((a: any) => !a.isCorrect).sort((a: any, b: any) => a.number - b.number) || [];
@@ -207,8 +214,8 @@ export const ReviewDownloadCard = forwardRef<HTMLDivElement, { submission: any }
               color: '#94A3B8',
             }}
           >
-            <div>產出時間：</div>
-            <div>{new Date().toLocaleString('zh-TW')}</div>
+            <div>繳交時間：</div>
+            <div>{timestampStr}</div>
           </div>
         </div>
 

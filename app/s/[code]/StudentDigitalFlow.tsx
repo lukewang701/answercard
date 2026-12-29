@@ -252,10 +252,16 @@ export function StudentDigitalFlow({
     }
   }, [flowState, examPhase.isExamEnded]);
 
-  const handleDownloadReview = useCallback(async () => {
+  const handleDownloadReview = useCallback(async (submittedAtOverride?: string | Date) => {
     if (!cardRef.current) return;
     setDownloading(true);
     try {
+      const formatTimestampTag = (input?: string | Date) => {
+        const parsed = input ? new Date(input) : new Date();
+        const d = Number.isNaN(parsed.getTime()) ? new Date() : parsed;
+        const pad2 = (n: number) => String(n).padStart(2, '0');
+        return `${d.getFullYear()}${pad2(d.getMonth() + 1)}${pad2(d.getDate())}_${pad2(d.getHours())}${pad2(d.getMinutes())}${pad2(d.getSeconds())}`;
+      };
       const canvas = await html2canvas(cardRef.current, { scale: 2, backgroundColor: '#0F172A' });
       canvas.toBlob((blob) => {
         if (!blob) {
@@ -265,7 +271,7 @@ export function StudentDigitalFlow({
         const url = URL.createObjectURL(blob);
         const link = document.createElement('a');
         link.href = url;
-        link.download = `${examName}_答題檢討_${className}_${name}.png`;
+        link.download = `${examName}_答題檢討_${className}_${name}_${formatTimestampTag(submittedAtOverride)}.png`;
         document.body.appendChild(link);
         link.click();
         document.body.removeChild(link);
@@ -418,18 +424,22 @@ export function StudentDigitalFlow({
         keysToRemove.forEach(k => localStorage.removeItem(k));
       } catch {}
 
-      // Fetch full submission details
+      // Use submission details directly returned by submit API; fallback fetch only if incomplete
       let finalSubmission = data.submission;
-      const detailRes = await fetch(`/api/submissions/${data.submission.id}`);
-      if (detailRes.ok) {
-        const detail = await detailRes.json();
-        finalSubmission = detail.submission;
+      if (!Array.isArray(finalSubmission?.answers) || !Array.isArray(finalSubmission?.exam?.questions)) {
+        try {
+          const detailRes = await fetch(`/api/submissions/${data.submission.id}`);
+          if (detailRes.ok) {
+            const detail = await detailRes.json();
+            if (detail?.submission) finalSubmission = detail.submission;
+          }
+        } catch {}
       }
       setFlowState({ stage: 'result', submission: finalSubmission });
       if (confirmTimerRef.current) clearTimeout(confirmTimerRef.current);
       confirmTimerRef.current = setTimeout(() => {
         if (window.confirm('答題已送出！是否要立即下載答題結果檢討檔案？')) {
-          handleDownloadReview();
+          handleDownloadReview(finalSubmission?.submittedAt);
         }
       }, 500);
     } catch {
@@ -486,16 +496,16 @@ export function StudentDigitalFlow({
                 <label style={{ display: 'block', fontWeight: 600, marginBottom: '0.4rem', fontSize: '0.9rem' }}>班級</label>
                 <input
                   type="text"
-                  placeholder={targetClass || '例如：203班'}
+                  placeholder={targetClass ? `例如：${targetClass}` : '例如：203班'}
                   value={className}
                   onChange={e => setClassName(e.target.value)}
                   required
-                  style={{ width: '100%', fontSize: '1rem', padding: '0.75rem', borderRadius: '8px', border: '1px solid var(--border)', background: 'var(--background)', color: 'var(--foreground)', boxSizing: 'border-box' }}
+                  style={{ width: '100%', fontSize: '1rem', padding: '0.75rem', borderRadius: '8px', border: '1px solid var(--border)', background: 'var(--background)', color: 'var(--foreground)', textAlign: 'center', boxSizing: 'border-box' }}
                 />
               </div>
 
               <div style={{ marginBottom: '1rem' }}>
-                <label style={{ display: 'block', fontWeight: 600, marginBottom: '0.4rem', fontSize: '0.9rem' }}>座號 (兩碼)</label>
+                <label style={{ display: 'block', fontWeight: 600, marginBottom: '0.4rem', fontSize: '0.9rem' }}>座號</label>
                 <input
                   type="text"
                   inputMode="numeric"
@@ -516,7 +526,7 @@ export function StudentDigitalFlow({
                   value={name}
                   onChange={e => setName(e.target.value)}
                   required
-                  style={{ width: '100%', fontSize: '1rem', padding: '0.75rem', borderRadius: '8px', border: '1px solid var(--border)', background: 'var(--background)', color: 'var(--foreground)', boxSizing: 'border-box' }}
+                  style={{ width: '100%', fontSize: '1rem', padding: '0.75rem', borderRadius: '8px', border: '1px solid var(--border)', background: 'var(--background)', color: 'var(--foreground)', textAlign: 'center', boxSizing: 'border-box' }}
                 />
               </div>
 
@@ -832,7 +842,7 @@ export function StudentDigitalFlow({
         <p style={{ opacity: 0.6, fontSize: '0.85rem', marginBottom: '1.5rem' }}>老師已即時收到您的答案卡，可以關閉此頁面了。</p>
 
         <button 
-          onClick={handleDownloadReview}
+          onClick={() => handleDownloadReview(result?.submittedAt)}
           disabled={downloading}
           className="btn btn-secondary" 
           style={{ width: '100%', padding: '0.85rem', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.5rem', fontSize: '1rem', fontWeight: 600 }}

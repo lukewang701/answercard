@@ -29,15 +29,17 @@ export function StudentScannerFlow({ examId }: { examId: string }) {
       
       const data = await res.json();
       if (res.ok && data.success) {
-        // Fetch detailed results (in a real app, the API would return the detailed grading)
-        // For now we just fetch the submission we just created
-        const resultRes = await fetch(`/api/submissions/${data.submission.id}`);
-        if (resultRes.ok) {
-          const resultData = await resultRes.json();
-          setSubmissionResult(resultData.submission);
-        } else {
-          setSubmissionResult(data.submission);
+        let finalSubmission = data.submission;
+        if (!Array.isArray(finalSubmission?.answers) || !Array.isArray(finalSubmission?.exam?.questions)) {
+          try {
+            const resultRes = await fetch(`/api/submissions/${data.submission.id}`);
+            if (resultRes.ok) {
+              const resultData = await resultRes.json();
+              if (resultData?.submission) finalSubmission = resultData.submission;
+            }
+          } catch {}
         }
+        setSubmissionResult(finalSubmission);
       } else {
         alert(data.error || '提交失敗');
       }
@@ -52,11 +54,15 @@ export function StudentScannerFlow({ examId }: { examId: string }) {
     if (!cardRef.current || !submissionResult) return;
     setDownloading(true);
     try {
+      const parsed = submissionResult.submittedAt ? new Date(submissionResult.submittedAt) : new Date();
+      const d = Number.isNaN(parsed.getTime()) ? new Date() : parsed;
+      const pad2 = (n: number) => String(n).padStart(2, '0');
+      const timestampTag = `${d.getFullYear()}${pad2(d.getMonth() + 1)}${pad2(d.getDate())}_${pad2(d.getHours())}${pad2(d.getMinutes())}${pad2(d.getSeconds())}`;
       const canvas = await html2canvas(cardRef.current, { scale: 2, backgroundColor: '#0F172A' });
       const imgData = canvas.toDataURL('image/png');
       const link = document.createElement('a');
       link.href = imgData;
-      link.download = `${submissionResult.exam?.name || '考試'}_答題檢討_${submissionResult.class}_${submissionResult.studentName}.png`;
+      link.download = `${submissionResult.exam?.name || '考試'}_答題檢討_${submissionResult.class}_${submissionResult.studentName}_${timestampTag}.png`;
       link.click();
     } catch (e) {
       console.error(e);

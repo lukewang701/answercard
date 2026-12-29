@@ -119,6 +119,15 @@ export async function POST(
     const totalScore = Math.round(Math.max(0, rawScore - latePenalty));
     rawScore = Math.round(rawScore);
 
+    const examPayload = {
+      name: exam.name,
+      totalScore: exam.totalScore,
+      questions: exam.questions.map(q => ({
+        number: q.number,
+        correctAnswers: q.correctAnswers,
+      })),
+    };
+
     // ── Non-interactive idempotency check (avoids pinning PgBouncer connections) ──
     if (
       submittedBy === 'student-digital' &&
@@ -131,6 +140,7 @@ export async function POST(
           class: studentInfo.class,
           seatNumber: studentInfo.seatNumber,
         },
+        include: { answers: true },
         orderBy: { submittedAt: 'desc' },
       });
       if (existing) {
@@ -139,7 +149,7 @@ export async function POST(
           duplicate: true,
           submission: {
             ...existing,
-            exam: { name: exam.name, totalScore: exam.totalScore },
+            exam: examPayload,
           },
         });
       }
@@ -170,7 +180,8 @@ export async function POST(
       success: true,
       submission: {
         ...submission,
-        exam: { name: exam.name, totalScore: exam.totalScore },
+        answers: processedAnswers,
+        exam: examPayload,
       },
     });
   } catch (error) {
