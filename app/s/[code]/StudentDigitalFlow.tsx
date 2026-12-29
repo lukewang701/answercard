@@ -15,8 +15,7 @@ type StudentFlowState =
 
 const OPTIONS = ['A', 'B', 'C', 'D', 'E'];
 const QUESTIONS_PER_PAGE = 5;
-const SETTINGS_POLL_MS = 10_000;
-const STATUS_POLL_MS = 5_000;
+const UNIFIED_POLL_MS = 8_000;
 
 export function StudentDigitalFlow({
   examId,
@@ -136,16 +135,17 @@ export function StudentDigitalFlow({
 
   const activeCheckinId = flowState.stage === 'answering' ? flowState.checkinId : '';
 
-  // Poll /status ONLY while answering; transition to 'recalled' ONLY on explicit invalidation
+  // Unified classroom polling: single endpoint checks recall status + syncs live timing & serverTime
   useEffect(() => {
     if (flowState.stage !== 'answering' || !activeCheckinId || !deviceId) return;
 
     let isMounted = true;
+    let inFlight = false;
     let activeController: AbortController | null = null;
 
-    const checkStatus = async () => {
-      if (document.visibilityState === 'hidden') return;
-      activeController?.abort();
+    const pollStatusAndSettings = async () => {
+      if (inFlight || document.visibilityState === 'hidden') return;
+      inFlight = true;
       activeController = new AbortController();
       try {
         const res = await fetch(
@@ -159,21 +159,46 @@ export function StudentDigitalFlow({
           setFlowState({ stage: 'recalled' });
           return;
         }
-        if (res.ok) {
-          const data = await res.json();
-          if (isMounted && data.valid === false) {
-            setFlowState({ stage: 'recalled' });
+        if (!res.ok) return;
+
+        const data = await res.json();
+        if (!isMounted) return;
+
+        if (data.valid === false) {
+          setFlowState({ stage: 'recalled' });
+          return;
+        }
+
+        if (typeof data.serverTime === 'string') {
+          const serverMs = Date.parse(data.serverTime);
+          if (!Number.isNaN(serverMs)) {
+            const offset = serverMs - Date.now();
+            setClockOffsetMs(offset);
+            setNowMs(Date.now() + offset);
           }
+        }
+
+        if (data.settings) {
+          setLiveTiming({
+            startTime: data.settings.startTime ?? null,
+            deadline: data.settings.deadline ?? null,
+            allowLateSubmission: data.settings.allowLateSubmission ?? false,
+            lateDeadline: data.settings.lateDeadline ?? null,
+            extraOpen: data.settings.extraOpen ?? false,
+          });
         }
       } catch {
         // Ignore transient network errors & aborts
+      } finally {
+        inFlight = false;
       }
     };
 
-    const interval = setInterval(checkStatus, STATUS_POLL_MS);
+    pollStatusAndSettings();
+    const interval = setInterval(pollStatusAndSettings, UNIFIED_POLL_MS);
     const handleVisibility = () => {
       if (document.visibilityState === 'visible') {
-        checkStatus();
+        pollStatusAndSettings();
       }
     };
     document.addEventListener('visibilitychange', handleVisibility);
@@ -185,63 +210,6 @@ export function StudentDigitalFlow({
       document.removeEventListener('visibilitychange', handleVisibility);
     };
   }, [flowState.stage, examId, activeCheckinId, deviceId]);
-
-  // Poll /settings while answering for live teacher time updates & serverTime clock sync
-  useEffect(() => {
-    if (flowState.stage !== 'answering') return;
-
-    let isMounted = true;
-    let activeController: AbortController | null = null;
-
-    const syncSettings = async () => {
-      if (document.visibilityState === 'hidden') return;
-      activeController?.abort();
-      activeController = new AbortController();
-      try {
-        const res = await fetch(`/api/exams/${examId}/settings`, {
-          signal: activeController.signal,
-        });
-        if (!res.ok || !isMounted) return;
-        const data = await res.json();
-        if (!isMounted) return;
-
-        if (typeof data.serverTime === 'string') {
-          const serverMs = Date.parse(data.serverTime);
-          if (!Number.isNaN(serverMs)) {
-            const offset = serverMs - Date.now();
-            setClockOffsetMs(offset);
-            setNowMs(Date.now() + offset);
-          }
-        }
-
-        setLiveTiming({
-          startTime: data.startTime ?? null,
-          deadline: data.deadline ?? null,
-          allowLateSubmission: data.allowLateSubmission ?? false,
-          lateDeadline: data.lateDeadline ?? null,
-          extraOpen: data.extraOpen ?? false,
-        });
-      } catch {
-        // Ignore transient errors & aborts
-      }
-    };
-
-    syncSettings();
-    const interval = setInterval(syncSettings, SETTINGS_POLL_MS);
-    const handleVisibility = () => {
-      if (document.visibilityState === 'visible') {
-        syncSettings();
-      }
-    };
-    document.addEventListener('visibilitychange', handleVisibility);
-
-    return () => {
-      isMounted = false;
-      clearInterval(interval);
-      activeController?.abort();
-      document.removeEventListener('visibilitychange', handleVisibility);
-    };
-  }, [flowState.stage, examId]);
 
   // If teacher extends deadline or enables extraOpen after a failed auto-submit, clear failure flag
   useEffect(() => {

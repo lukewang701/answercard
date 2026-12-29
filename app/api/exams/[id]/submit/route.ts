@@ -2,6 +2,17 @@ import { NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
 import { deriveExamPhase, GRACE_PERIOD_MS } from '@/lib/examPhase';
 
+function parseCorrectAnswers(raw: string): string[] {
+  try {
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed)
+      ? parsed.filter((x): x is string => typeof x === 'string')
+      : [];
+  } catch {
+    return [];
+  }
+}
+
 export async function POST(
   request: Request,
   { params }: { params: Promise<{ id: string }> }
@@ -72,8 +83,10 @@ export async function POST(
       const question = exam.questions.find(q => q.number === ans.number);
       if (!question) continue;
 
-      const correctAnsArray = JSON.parse(question.correctAnswers);
-      const studentAnsArray = ans.selectedAnswers.sort();
+      const correctAnsArray = parseCorrectAnswers(question.correctAnswers);
+      const studentAnsArray = Array.isArray(ans?.selectedAnswers)
+        ? [...ans.selectedAnswers].sort()
+        : [];
       const qPoints = question.points || defaultPointsPerQ;
 
       let isCorrect = false;
@@ -84,8 +97,8 @@ export async function POST(
         validCombos = correctAnsArray[0].split('/').map((part: string) => part.split('').sort().join(''));
       } else if (correctAnsArray.length === 1 && correctAnsArray[0].length >= 1) {
         validCombos = [correctAnsArray[0].split('').sort().join('')];
-      } else {
-        validCombos = [correctAnsArray.sort().join('')];
+      } else if (correctAnsArray.length > 0) {
+        validCombos = [[...correctAnsArray].sort().join('')];
       }
 
       const studentJoined = studentAnsArray.join('');
@@ -106,53 +119,66 @@ export async function POST(
     const totalScore = Math.round(Math.max(0, rawScore - latePenalty));
     rawScore = Math.round(rawScore);
 
-    const { submission, duplicate } = await prisma.$transaction(async (tx) => {
-      if (
-        submittedBy === 'student-digital' &&
-        studentInfo?.class &&
-        studentInfo?.seatNumber
-      ) {
-        const existing = await tx.submission.findFirst({
-          where: {
-            examId: exam.id,
-            class: studentInfo.class,
-            seatNumber: studentInfo.seatNumber,
-          },
-          orderBy: { submittedAt: 'desc' },
-        });
-        if (existing) {
-          return { submission: existing, duplicate: true };
-        }
-      }
-
-      const created = await tx.submission.create({
-        data: {
+    // ── Non-interactive idempotency check (avoids pinning PgBouncer connections) ──
+    if (
+      submittedBy === 'student-digital' &&
+      studentInfo?.class &&
+      studentInfo?.seatNumber
+    ) {
+      const existing = await prisma.submission.findFirst({
+        where: {
           examId: exam.id,
-          year: studentInfo.year,
           class: studentInfo.class,
           seatNumber: studentInfo.seatNumber,
-          studentName: studentInfo.name || '',
-          totalScore,
-          rawScore: isLate ? rawScore : null,
-          isLate,
-          latePenalty,
-          submittedBy,
-          answers: { create: processedAnswers }
-        }
+        },
+        orderBy: { submittedAt: 'desc' },
       });
-      return { submission: created, duplicate: false };
+      if (existing) {
+        return NextResponse.json({
+          success: true,
+          duplicate: true,
+          submission: {
+            ...existing,
+            exam: { name: exam.name, totalScore: exam.totalScore },
+          },
+        });
+      }
+    }
+
+    // ── Single bulk INSERT for all Answer rows via createMany ─────────────────
+    const submission = await prisma.submission.create({
+      data: {
+        examId: exam.id,
+        year: studentInfo.year ?? '',
+        class: studentInfo.class,
+        seatNumber: studentInfo.seatNumber,
+        studentName: studentInfo.name || '',
+        totalScore,
+        rawScore: isLate ? rawScore : null,
+        isLate,
+        latePenalty,
+        submittedBy,
+        answers: {
+          createMany: {
+            data: processedAnswers,
+          },
+        },
+      },
     });
 
     return NextResponse.json({
       success: true,
-      ...(duplicate ? { duplicate: true } : {}),
       submission: {
         ...submission,
-        exam: { name: exam.name, totalScore: exam.totalScore }
-      }
+        exam: { name: exam.name, totalScore: exam.totalScore },
+      },
     });
   } catch (error) {
     console.error('Submit error:', error);
-    return NextResponse.json({ success: false, error: '伺服器錯誤' }, { status: 500 });
+    const code = typeof (error as any)?.code === 'string' ? (error as any).code : '';
+    return NextResponse.json(
+      { success: false, error: code ? `伺服器錯誤 (${code})` : '伺服器錯誤' },
+      { status: 500 }
+    );
   }
 }

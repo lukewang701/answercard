@@ -15,14 +15,29 @@ export async function GET(
     }
 
     const checkin = await prisma.checkIn.findUnique({
-      where: { id: checkinId }
+      where: { id: checkinId },
+      include: {
+        exam: {
+          select: {
+            startTime: true,
+            deadline: true,
+            allowLateSubmission: true,
+            lateDeadline: true,
+            extraOpen: true,
+          },
+        },
+      },
     });
 
     if (!checkin || checkin.examId !== id || checkin.deviceId !== deviceId) {
       return NextResponse.json({ valid: false });
     }
 
-    return NextResponse.json({ valid: true });
+    return NextResponse.json({
+      valid: true,
+      serverTime: new Date().toISOString(),
+      settings: checkin.exam,
+    });
   } catch (error) {
     console.error('CheckIn status error:', error);
     return NextResponse.json({ valid: false, error: 'Internal Server Error' }, { status: 500 });
