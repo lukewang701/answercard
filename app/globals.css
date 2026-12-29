@@ -224,7 +224,7 @@ html.light-mode .text-option-mapping { color: var(--primary); }
 .overflow-hidden { overflow: hidden; }
 .overflow-y-auto { overflow-y: auto; }
 .truncate { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.min-h-screen { min-height: 100vh; }
+.min-h-screen { min-height: 100vh; min-height: 100dvh; }
 .w-full { width: 100%; }
 .max-w-md { max-width: 28rem; }
 .mx-auto { margin-left: auto; margin-right: auto; }
@@ -1433,4 +1433,162 @@ html.light-mode .text-option-mapping { color: var(--primary); }
       inset 0 0 32px 6px rgba(251, 191, 36, 0.5);
     border-color: rgba(251, 191, 36, 1);
   }
+}
+
+/* Student Answering Single-Viewport 5-Question Layout */
+.student-answering-shell {
+  height: 100vh;
+  height: 100dvh;
+  max-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--background);
+}
+.student-answering-header {
+  background: var(--secondary);
+  padding: 0.45rem 0.85rem 0.5rem;
+  flex-shrink: 0;
+  border-bottom: 1px solid var(--border);
+}
+.student-answering-header-inner {
+  width: 100%;
+  max-width: 680px;
+  margin: 0 auto;
+}
+.student-scan-tabs {
+  display: flex;
+  gap: 0.5rem;
+  padding: 0.4rem 0.85rem;
+  background: var(--background);
+  border-bottom: 1px solid var(--border);
+  flex-shrink: 0;
+}
+.student-scan-tabs-inner {
+  width: 100%;
+  max-width: 680px;
+  margin: 0 auto;
+  display: flex;
+  gap: 0.5rem;
+}
+.student-questions-viewport {
+  flex: 1 1 0%;
+  min-height: 0;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  padding: clamp(0.35rem, 1.1dvh, 0.75rem) 0.85rem;
+  display: flex;
+  flex-direction: column;
+}
+.student-questions-list {
+  flex: 1 0 auto;
+  width: 100%;
+  max-width: 680px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: clamp(0.25rem, 0.9dvh, 0.65rem);
+}
+.student-question-item {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding-bottom: clamp(0.25rem, 0.85dvh, 0.6rem);
+  border-bottom: 1px solid var(--border);
+}
+.student-questions-list.is-full-page .student-question-item {
+  flex: 1 0 auto;
+}
+.student-question-item:last-child {
+  border-bottom: none;
+  padding-bottom: 0;
+}
+.student-question-label {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  margin-bottom: clamp(0.2rem, 0.6dvh, 0.4rem);
+}
+.student-question-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  border-radius: 50%;
+  font-size: 0.8rem;
+  font-weight: 700;
+  flex-shrink: 0;
+}
+.student-options-row {
+  display: flex;
+  gap: 0.4rem;
+}
+.student-option-btn {
+  flex: 1;
+  height: clamp(36px, 5.4dvh, 48px);
+  padding: 0;
+  border-radius: 8px;
+  font-size: clamp(0.92rem, 2.2dvh, 1.05rem);
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: all 0.12s;
+}
+.student-answering-footer {
+  padding: 0.5rem 0.85rem;
+  background: var(--secondary);
+  border-top: 1px solid var(--border);
+  flex-shrink: 0;
+}
+.student-answering-footer-inner {
+  width: 100%;
+  max-width: 680px;
+  margin: 0 auto;
+  display: flex;
+  gap: 0.5rem;
+}
+.student-nav-btn {
+  flex: 1;
+  min-height: 42px;
+  padding: 0.55rem 0.75rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  font-size: 0.92rem;
+}
+.student-page-dots {
+  position: relative;
+  padding: 0.35rem 0.85rem calc(0.45rem + env(safe-area-inset-bottom, 0px));
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 0.3rem;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+  background: var(--secondary);
+  border-top: 1px solid var(--border);
+  flex-shrink: 0;
+}
+.student-page-dots::-webkit-scrollbar {
+  display: none;
+}
+.student-page-dot {
+  flex-shrink: 0;
+  padding: 0.25rem 0.6rem;
+  border-radius: 6px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  cursor: pointer;
+  border: none;
+  white-space: nowrap;
+}
+.student-page-dot:first-child {
+  margin-left: auto;
+}
+.student-page-dot:last-child {
+  margin-right: auto;
 }

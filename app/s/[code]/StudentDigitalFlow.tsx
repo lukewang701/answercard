@@ -100,7 +100,37 @@ export function StudentDigitalFlow({
   const mappingsTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const confirmTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const cardRef = useRef<HTMLDivElement>(null);
+  const questionsViewportRef = useRef<HTMLDivElement>(null);
+  const pageDotsRef = useRef<HTMLDivElement>(null);
+  const activePageDotRef = useRef<HTMLButtonElement | null>(null);
   const [downloading, setDownloading] = useState(false);
+
+  const scrollToQuestionsTop = useCallback(() => {
+    requestAnimationFrame(() => {
+      if (questionsViewportRef.current) {
+        questionsViewportRef.current.scrollTo({ top: 0, behavior: 'smooth' });
+      }
+      if (typeof window !== 'undefined') {
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
+    });
+  }, []);
+
+  const goToPage = useCallback((nextPage: number) => {
+    const clamped = Math.max(0, Math.min(totalPages - 1, nextPage));
+    setCurrentPage(clamped);
+    scrollToQuestionsTop();
+  }, [totalPages, scrollToQuestionsTop]);
+
+  useEffect(() => {
+    if (flowState.stage !== 'answering' || answeringTab !== 'manual') return;
+    const container = pageDotsRef.current;
+    const activeBtn = activePageDotRef.current;
+    if (container && activeBtn) {
+      const targetLeft = activeBtn.offsetLeft - (container.clientWidth - activeBtn.offsetWidth) / 2;
+      container.scrollTo({ left: Math.max(0, targetLeft), behavior: 'smooth' });
+    }
+  }, [currentPage, flowState.stage, answeringTab]);
 
   useEffect(() => {
     return () => {
@@ -533,104 +563,108 @@ export function StudentDigitalFlow({
     const isLastPage = currentPage === totalPages - 1;
 
     return (
-      <div style={{ minHeight: '100dvh', display: 'flex', flexDirection: 'column', background: 'var(--background)' }}>
+      <div className="student-answering-shell">
         {/* Header */}
-        <div style={{ background: 'var(--secondary)', padding: '0.6rem 1rem', flexShrink: 0 }}>
-          {showMappingsPanel && optionMappings && optionMappings.length > 0 ? (
-            /* ── Mappings panel ── */
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem' }}>
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.25rem' }}>
-                <span style={{ fontSize: '0.78rem', fontWeight: 700, opacity: 0.8 }}>選項轉換</span>
-                <button
-                  onClick={closeMappingsPanel}
-                  style={{ fontSize: '0.75rem', fontWeight: 600, color: '#84cc16', opacity: 1, padding: '0.2rem 0.5rem', borderRadius: '4px', border: '1px solid #84cc16', background: 'transparent' }}
-                >
-                  ✕ 關閉選項轉換
-                </button>
-              </div>
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.4rem' }}>
-                {optionMappings.map((m, i) => (
-                  <span key={i} className="text-option-mapping" style={{ display: 'inline-block', padding: '0.2rem 0.55rem', borderRadius: '6px', border: '1px solid var(--border)', background: 'var(--background)', fontWeight: 700, fontSize: '0.88rem', letterSpacing: '0.04em' }}>
-                    {m}
-                  </span>
-                ))}
-              </div>
-            </div>
-          ) : (
-            /* ── Normal header ── */
-            <>
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.4rem' }}>
-                <span style={{ fontSize: '0.82rem', opacity: 0.7 }}>{name} · {className} {seatNumber}號</span>
-                {/* Middle: option mapping icon */}
-                {optionMappings && optionMappings.length > 0 && (
+        <div className="student-answering-header">
+          <div className="student-answering-header-inner">
+            {showMappingsPanel && optionMappings && optionMappings.length > 0 ? (
+              /* ── Mappings panel ── */
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem' }}>
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.2rem' }}>
+                  <span style={{ fontSize: '0.78rem', fontWeight: 700, opacity: 0.8 }}>選項轉換</span>
                   <button
-                    onClick={openMappingsPanel}
-                    title="選項轉換"
-                    className="text-option-mapping"
-                    style={{ padding: '0.15rem 0.45rem', borderRadius: '6px', border: '1px solid var(--border)', background: 'var(--background)', display: 'flex', alignItems: 'center', gap: '0.25rem', fontSize: '0.72rem', fontWeight: 600 }}
+                    onClick={closeMappingsPanel}
+                    style={{ fontSize: '0.75rem', fontWeight: 600, color: '#84cc16', opacity: 1, padding: '0.2rem 0.5rem', borderRadius: '4px', border: '1px solid #84cc16', background: 'transparent' }}
                   >
-                    <ArrowLeftRight size={12} />
-                    <span>選項轉換</span>
+                    ✕ 關閉選項轉換
                   </button>
-                )}
+                </div>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.4rem' }}>
+                  {optionMappings.map((m, i) => (
+                    <span key={i} className="text-option-mapping" style={{ display: 'inline-block', padding: '0.2rem 0.55rem', borderRadius: '6px', border: '1px solid var(--border)', background: 'var(--background)', fontWeight: 700, fontSize: '0.88rem', letterSpacing: '0.04em' }}>
+                      {m}
+                    </span>
+                  ))}
+                </div>
+              </div>
+            ) : (
+              /* ── Normal header ── */
+              <>
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.28rem' }}>
+                  <span style={{ fontSize: '0.82rem', opacity: 0.7 }}>{name} · {className} {seatNumber}號</span>
+                  {/* Middle: option mapping icon */}
+                  {optionMappings && optionMappings.length > 0 && (
+                    <button
+                      onClick={openMappingsPanel}
+                      title="選項轉換"
+                      className="text-option-mapping"
+                      style={{ padding: '0.15rem 0.45rem', borderRadius: '6px', border: '1px solid var(--border)', background: 'var(--background)', display: 'flex', alignItems: 'center', gap: '0.25rem', fontSize: '0.72rem', fontWeight: 600 }}
+                    >
+                      <ArrowLeftRight size={12} />
+                      <span>選項轉換</span>
+                    </button>
+                  )}
 
-                {/* Clock / countdown */}
-                <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '0.15rem' }}>
-                  {liveTiming.deadline && (
-                    <span style={{ display: 'flex', alignItems: 'center', gap: '0.25rem', fontSize: '0.75rem', fontWeight: 600, color: deadlinePassed ? 'var(--danger, #ef4444)' : deadlineSecs !== null && deadlineSecs < 60 ? '#ff6b6b' : '#84cc16' }}>
-                      <Clock size={11} />
-                      {deadlinePassed ? '已超時' : `截止 ${fmtSecs(deadlineSecs!)}`}
-                    </span>
-                  )}
-                  {liveTiming.allowLateSubmission && liveTiming.lateDeadline && (
-                    <span style={{ display: 'flex', alignItems: 'center', gap: '0.25rem', fontSize: '0.72rem', fontWeight: 600, color: lateDeadlinePassed ? 'var(--danger, #ef4444)' : '#84cc16' }}>
-                      <Clock size={10} />
-                      {lateDeadlinePassed ? '補交已截止' : `補交 ${fmtSecs(lateDeadlineSecs!)} (-5分)`}
-                    </span>
-                  )}
-                  {examPhase.isExtraPhase && (
-                    <span style={{ display: 'flex', alignItems: 'center', gap: '0.25rem', fontSize: '0.72rem', fontWeight: 600, color: '#fbbf24' }}>
-                      <Clock size={10} />
-                      手動補交開放中
-                    </span>
-                  )}
-                  {!liveTiming.deadline && !examPhase.isExtraPhase && (
-                    <span style={{ fontSize: '0.75rem', opacity: 0.4 }}>無時間限制</span>
-                  )}
+                  {/* Clock / countdown */}
+                  <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '0.15rem' }}>
+                    {liveTiming.deadline && (
+                      <span style={{ display: 'flex', alignItems: 'center', gap: '0.25rem', fontSize: '0.75rem', fontWeight: 600, color: deadlinePassed ? 'var(--danger, #ef4444)' : deadlineSecs !== null && deadlineSecs < 60 ? '#ff6b6b' : '#84cc16' }}>
+                        <Clock size={11} />
+                        {deadlinePassed ? '已超時' : `截止 ${fmtSecs(deadlineSecs!)}`}
+                      </span>
+                    )}
+                    {liveTiming.allowLateSubmission && liveTiming.lateDeadline && (
+                      <span style={{ display: 'flex', alignItems: 'center', gap: '0.25rem', fontSize: '0.72rem', fontWeight: 600, color: lateDeadlinePassed ? 'var(--danger, #ef4444)' : '#84cc16' }}>
+                        <Clock size={10} />
+                        {lateDeadlinePassed ? '補交已截止' : `補交 ${fmtSecs(lateDeadlineSecs!)} (-5分)`}
+                      </span>
+                    )}
+                    {examPhase.isExtraPhase && (
+                      <span style={{ display: 'flex', alignItems: 'center', gap: '0.25rem', fontSize: '0.72rem', fontWeight: 600, color: '#fbbf24' }}>
+                        <Clock size={10} />
+                        手動補交開放中
+                      </span>
+                    )}
+                    {!liveTiming.deadline && !examPhase.isExtraPhase && (
+                      <span style={{ fontSize: '0.75rem', opacity: 0.4 }}>無時間限制</span>
+                    )}
+                  </div>
                 </div>
-              </div>
-              <div>
-                <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '0.25rem', fontSize: '0.75rem', opacity: 0.65 }}>
-                  <span>作答進度</span>
-                  <span>{answered} / {totalQuestions} 題 ({progress}%)</span>
+                <div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '0.2rem', fontSize: '0.72rem', opacity: 0.65 }}>
+                    <span>作答進度</span>
+                    <span>{answered} / {totalQuestions} 題 ({progress}%)</span>
+                  </div>
+                  <div style={{ height: '4px', borderRadius: '2px', background: 'var(--border)' }}>
+                    <div style={{ height: '100%', borderRadius: '2px', background: 'var(--primary)', width: `${progress}%`, transition: 'width 0.3s' }} />
+                  </div>
                 </div>
-                <div style={{ height: '5px', borderRadius: '3px', background: 'var(--border)' }}>
-                  <div style={{ height: '100%', borderRadius: '3px', background: 'var(--primary)', width: `${progress}%`, transition: 'width 0.3s' }} />
-                </div>
-              </div>
-            </>
-          )}
+              </>
+            )}
+          </div>
         </div>
 
         {allowPaperScan && (
-          <div style={{ display: 'flex', gap: '0.5rem', padding: '0.75rem 1rem', background: 'var(--background)', borderBottom: '1px solid var(--border)' }}>
-            <button 
-              onClick={() => setAnsweringTab('manual')}
-              style={{ flex: 1, padding: '0.6rem', borderRadius: '8px', border: '1px solid var(--border)', background: answeringTab === 'manual' ? 'var(--primary)' : 'var(--secondary)', color: answeringTab === 'manual' ? 'white' : 'var(--foreground)', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.4rem', fontWeight: 600, fontSize: '0.9rem' }}
-            >
-              <Edit2 size={16} /> 直接填寫
-            </button>
-            <button 
-              onClick={() => setAnsweringTab('scanner')}
-              style={{ flex: 1, padding: '0.6rem', borderRadius: '8px', border: '1px solid var(--border)', background: answeringTab === 'scanner' ? 'var(--primary)' : 'var(--secondary)', color: answeringTab === 'scanner' ? 'white' : 'var(--foreground)', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.4rem', fontWeight: 600, fontSize: '0.9rem' }}
-            >
-              <Camera size={16} /> 掃描紙本答案卡
-            </button>
+          <div className="student-scan-tabs">
+            <div className="student-scan-tabs-inner">
+              <button
+                onClick={() => setAnsweringTab('manual')}
+                style={{ flex: 1, padding: '0.4rem', borderRadius: '8px', border: '1px solid var(--border)', background: answeringTab === 'manual' ? 'var(--primary)' : 'var(--secondary)', color: answeringTab === 'manual' ? 'white' : 'var(--foreground)', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.4rem', fontWeight: 600, fontSize: '0.85rem' }}
+              >
+                <Edit2 size={15} /> 直接填寫
+              </button>
+              <button
+                onClick={() => setAnsweringTab('scanner')}
+                style={{ flex: 1, padding: '0.4rem', borderRadius: '8px', border: '1px solid var(--border)', background: answeringTab === 'scanner' ? 'var(--primary)' : 'var(--secondary)', color: answeringTab === 'scanner' ? 'white' : 'var(--foreground)', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.4rem', fontWeight: 600, fontSize: '0.85rem' }}
+              >
+                <Camera size={15} /> 掃描紙本答案卡
+              </button>
+            </div>
           </div>
         )}
 
         {answeringTab === 'scanner' ? (
-          <div style={{ flex: 1, overflowY: 'auto', padding: '1rem' }}>
+          <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', padding: '1rem' }}>
             <div className="mb-4 text-sm text-foreground/80 p-3 bg-secondary rounded-lg">
               請將鏡頭對準您的紙本答案卡，系統會自動辨識選項並填入下方。若辨識結果有誤，您可以隨後在「直接填寫」中手動修改。
             </div>
@@ -639,79 +673,81 @@ export function StudentDigitalFlow({
         ) : (
           <>
             {/* Questions for this page */}
-            <div style={{ flex: 1, overflowY: 'auto', padding: '0.75rem 1rem' }}>
-              {pageQuestions.map(qIdx => {
-                const qNum = qIdx + 1;
-                const currentAnswers = answers[qIdx];
-                return (
-                  <div key={qIdx} style={{ marginBottom: '1rem', paddingBottom: '1rem', borderBottom: '1px solid var(--border)' }}>
-                    {/* Question label */}
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.5rem' }}>
-                      <span style={{
-                        display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
-                        width: '1.8rem', height: '1.8rem', borderRadius: '50%', fontSize: '0.85rem', fontWeight: 700, flexShrink: 0,
-                        background: currentAnswers.length > 0 ? 'var(--primary)' : 'var(--secondary)',
-                        color: currentAnswers.length > 0 ? 'white' : 'var(--foreground)'
-                      }}>{qNum}</span>
-                      <span style={{ fontSize: '0.82rem', opacity: 0.55 }}>第 {qNum} 題{currentAnswers.length > 1 ? ` (複選：${currentAnswers.join(',')})` : ''}</span>
+            <div ref={questionsViewportRef} className="student-questions-viewport">
+              <div className={`student-questions-list${pageQuestions.length === QUESTIONS_PER_PAGE ? ' is-full-page' : ''}`}>
+                {pageQuestions.map(qIdx => {
+                  const qNum = qIdx + 1;
+                  const currentAnswers = answers[qIdx];
+                  return (
+                    <div key={qIdx} className="student-question-item">
+                      {/* Question label */}
+                      <div className="student-question-label">
+                        <span
+                          className="student-question-badge"
+                          style={{
+                            background: currentAnswers.length > 0 ? 'var(--primary)' : 'var(--secondary)',
+                            color: currentAnswers.length > 0 ? 'white' : 'var(--foreground)',
+                          }}
+                        >{qNum}</span>
+                        <span style={{ fontSize: '0.82rem', opacity: 0.55 }}>第 {qNum} 題{currentAnswers.length > 1 ? ` (複選：${currentAnswers.join(',')})` : ''}</span>
+                      </div>
+                      {/* Option buttons in a row */}
+                      <div className="student-options-row">
+                        {OPTIONS.map(opt => {
+                          const selected = currentAnswers.includes(opt);
+                          return (
+                            <button
+                              key={opt}
+                              onClick={() => toggleOption(qIdx, opt)}
+                              className="student-option-btn"
+                              style={{
+                                border: `2px solid ${selected ? 'var(--primary)' : 'var(--border)'}`,
+                                background: selected ? 'var(--primary)' : 'var(--secondary)',
+                                color: selected ? 'white' : 'var(--foreground)',
+                              }}
+                            >{opt}</button>
+                          );
+                        })}
+                      </div>
                     </div>
-                    {/* Option buttons in a row */}
-                    <div style={{ display: 'flex', gap: '0.4rem' }}>
-                      {OPTIONS.map(opt => {
-                        const selected = currentAnswers.includes(opt);
-                        return (
-                          <button
-                            key={opt}
-                            onClick={() => toggleOption(qIdx, opt)}
-                            style={{
-                              flex: 1, padding: '0.65rem 0', borderRadius: '8px', fontSize: '1rem', fontWeight: 700,
-                              border: `2px solid ${selected ? 'var(--primary)' : 'var(--border)'}`,
-                              background: selected ? 'var(--primary)' : 'var(--secondary)',
-                              color: selected ? 'white' : 'var(--foreground)',
-                              cursor: 'pointer', transition: 'all 0.12s',
-                            }}
-                          >{opt}</button>
-                        );
-                      })}
-                    </div>
-                  </div>
-                );
-              })}
+                  );
+                })}
+              </div>
             </div>
 
             {/* Navigation footer */}
-            <div style={{ padding: '0.75rem 1rem', background: 'var(--secondary)', display: 'flex', gap: '0.5rem', flexShrink: 0 }}>
-              <button
-                onClick={() => setCurrentPage(p => Math.max(0, p - 1))}
-                disabled={currentPage === 0}
-                className="btn btn-secondary"
-                style={{ flex: 1, padding: '0.75rem', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.4rem', fontSize: '0.95rem' }}
-              >
-                <ChevronLeft size={18} /> 上一頁
-              </button>
+            <div className="student-answering-footer">
+              <div className="student-answering-footer-inner">
+                <button
+                  onClick={() => goToPage(currentPage - 1)}
+                  disabled={currentPage === 0}
+                  className="btn btn-secondary student-nav-btn"
+                >
+                  <ChevronLeft size={18} /> 上一頁
+                </button>
 
-              {!isLastPage ? (
-                <button
-                  onClick={() => setCurrentPage(p => Math.min(totalPages - 1, p + 1))}
-                  className="btn btn-primary"
-                  style={{ flex: 1, padding: '0.75rem', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.4rem', fontSize: '0.95rem' }}
-                >
-                  下一頁 <ChevronRight size={18} />
-                </button>
-              ) : (
-                <button
-                  onClick={handleSubmit}
-                  disabled={flowState.submitting}
-                  className="btn btn-primary"
-                  style={{ flex: 1, padding: '0.75rem', fontSize: '0.95rem', fontWeight: 700, background: 'var(--success)' }}
-                >
-                  {flowState.submitting ? '送出中...' : '✓ 送出答案卡'}
-                </button>
-              )}
+                {!isLastPage ? (
+                  <button
+                    onClick={() => goToPage(currentPage + 1)}
+                    className="btn btn-primary student-nav-btn"
+                  >
+                    下一頁 <ChevronRight size={18} />
+                  </button>
+                ) : (
+                  <button
+                    onClick={handleSubmit}
+                    disabled={flowState.submitting}
+                    className="btn btn-primary student-nav-btn"
+                    style={{ fontWeight: 700, background: 'var(--success)' }}
+                  >
+                    {flowState.submitting ? '送出中...' : '✓ 送出答案卡'}
+                  </button>
+                )}
+              </div>
             </div>
 
             {/* Page nav dots */}
-            <div style={{ padding: '0.4rem 1rem 0.6rem', display: 'flex', flexWrap: 'wrap', gap: '0.3rem', justifyContent: 'center', background: 'var(--secondary)', borderTop: '1px solid var(--border)' }}>
+            <div ref={pageDotsRef} className="student-page-dots">
               {Array.from({ length: totalPages }, (_, i) => {
                 const pStart = i * QUESTIONS_PER_PAGE;
                 const pEnd = Math.min(pStart + QUESTIONS_PER_PAGE, totalQuestions);
@@ -719,9 +755,10 @@ export function StudentDigitalFlow({
                 return (
                   <button
                     key={i}
-                    onClick={() => setCurrentPage(i)}
+                    ref={i === currentPage ? activePageDotRef : null}
+                    onClick={() => goToPage(i)}
+                    className="student-page-dot"
                     style={{
-                      padding: '0.25rem 0.6rem', borderRadius: '6px', fontSize: '0.75rem', fontWeight: 600, cursor: 'pointer', border: 'none',
                       background: i === currentPage ? 'var(--primary)' : pageAnswered ? 'rgba(34,197,94,0.3)' : 'var(--border)',
                       color: i === currentPage ? 'white' : 'var(--foreground)',
                     }}
@@ -733,7 +770,7 @@ export function StudentDigitalFlow({
             </div>
 
             {flowState.submitError && (
-              <div style={{ padding: '0.75rem 1rem', color: 'var(--danger)', background: 'rgba(239,68,68,0.1)', textAlign: 'center', fontSize: '0.9rem', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.75rem', flexWrap: 'wrap' }}>
+              <div style={{ padding: '0.5rem 0.85rem', color: 'var(--danger)', background: 'rgba(239,68,68,0.1)', textAlign: 'center', fontSize: '0.88rem', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.75rem', flexWrap: 'wrap', flexShrink: 0 }}>
                 <span>{flowState.submitError}</span>
                 {flowState.autoSubmitFailed && (
                   <button
