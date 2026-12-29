@@ -33,6 +33,14 @@ export async function GET(
   }
 }
 
+function normalizeClassName(value: string): string {
+  return value
+    .trim()
+    .replace(/[０-９]/g, (ch) => String.fromCharCode(ch.charCodeAt(0) - 0xfee0))
+    .replace(/\s+/g, '')
+    .replace(/班$/, '');
+}
+
 // POST: student checks in (identity verification)
 export async function POST(
   request: Request,
@@ -42,7 +50,11 @@ export async function POST(
   try {
     const { studentName, seatNumber, className, deviceId } = await request.json();
 
-    if (!studentName || !seatNumber || !className || !deviceId) {
+    const trimmedName = String(studentName ?? '').trim();
+    const trimmedClassName = String(className ?? '').trim();
+    const normalizedSeat = String(seatNumber ?? '').trim().padStart(2, '0');
+
+    if (!trimmedName || !String(seatNumber ?? '').trim() || !trimmedClassName || !deviceId) {
       return NextResponse.json({ error: '請填寫完整資料與裝置驗證' }, { status: 400 });
     }
 
@@ -68,28 +80,40 @@ export async function POST(
       return NextResponse.json({ error: '繳交時間已截止，無法領取答案卡' }, { status: 403 });
     }
 
-    // Verify student against class roster
+    // Verify class + seat + name strictly against exam.targetClass & roster
     if (exam.targetClass) {
+      if (normalizeClassName(trimmedClassName) !== normalizeClassName(exam.targetClass)) {
+        return NextResponse.json({ error: '班級填寫不符，請確認班級後重試' }, { status: 403 });
+      }
+
       const cls = await prisma.class.findUnique({
         where: { name: exam.targetClass },
         include: { students: true }
       });
       if (cls) {
         const student = cls.students.find(
-          s => s.seatNumber === seatNumber.padStart(2, '0') && s.name === studentName
+          s => s.seatNumber.trim().padStart(2, '0') === normalizedSeat && s.name.trim() === trimmedName
         );
         if (!student) {
-          return NextResponse.json({ error: '座號或姓名不符，請確認後重試' }, { status: 403 });
+          return NextResponse.json({ error: '班級、座號或姓名不符，請確認後重試' }, { status: 403 });
         }
       }
     }
 
+    const canonicalClassName = exam.targetClass || trimmedClassName;
+
     // Check if already checked in by someone else with this seat
     const existing = await prisma.checkIn.findUnique({
-      where: { examId_seatNumber_className: { examId: id, seatNumber: seatNumber.padStart(2, '0'), className } }
+      where: {
+        examId_seatNumber_className: {
+          examId: id,
+          seatNumber: normalizedSeat,
+          className: canonicalClassName,
+        },
+      }
     });
     if (existing) {
-      if (existing.studentName !== studentName) {
+      if (existing.studentName !== trimmedName) {
         return NextResponse.json({ error: '此座號已有人領取答案卡' }, { status: 409 });
       }
       if (existing.deviceId && existing.deviceId !== deviceId) {
@@ -99,14 +123,27 @@ export async function POST(
 
     // Upsert check-in
     const checkIn = await prisma.checkIn.upsert({
-      where: { examId_seatNumber_className: { examId: id, seatNumber: seatNumber.padStart(2, '0'), className } },
-      update: { studentName, deviceId, checkedInAt: new Date() },
-      create: { examId: id, studentName, seatNumber: seatNumber.padStart(2, '0'), className, deviceId }
+      where: {
+        examId_seatNumber_className: {
+          examId: id,
+          seatNumber: normalizedSeat,
+          className: canonicalClassName,
+        },
+      },
+      update: { studentName: trimmedName, deviceId, checkedInAt: new Date() },
+      create: {
+        examId: id,
+        studentName: trimmedName,
+        seatNumber: normalizedSeat,
+        className: canonicalClassName,
+        deviceId,
+      }
     });
 
     return NextResponse.json({
       success: true,
       checkinId: checkIn.id,
+      className: canonicalClassName,
       totalQuestions: exam.totalQuestions
     });
   } catch (error) {

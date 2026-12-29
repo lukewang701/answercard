@@ -267,12 +267,15 @@ export function StudentDigitalFlow({
   const handleCheckIn = async (e: React.FormEvent) => {
     e.preventDefault();
     if (flowState.stage !== 'identity' || flowState.checkingIn) return;
+    const trimmedClass = className.trim();
+    const trimmedSeat = seatNumber.trim().padStart(2, '0');
+    const trimmedName = name.trim();
     setFlowState({ stage: 'identity', checkingIn: true, error: '' });
     try {
       const res = await fetch(`/api/exams/${examId}/checkin`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ className, seatNumber: seatNumber.padStart(2, '0'), studentName: name, deviceId }),
+        body: JSON.stringify({ className: trimmedClass, seatNumber: trimmedSeat, studentName: trimmedName, deviceId }),
       });
       const data = await res.json();
       if (!res.ok) {
@@ -280,8 +283,13 @@ export function StudentDigitalFlow({
         return;
       }
 
+      const resolvedClass = typeof data.className === 'string' && data.className ? data.className : trimmedClass;
+      setClassName(resolvedClass);
+      setSeatNumber(trimmedSeat);
+      setName(trimmedName);
+
       // Try to restore cached answers
-      const cacheKey = `answecard_${examId}_${className}_${seatNumber.padStart(2, '0')}`;
+      const cacheKey = `answecard_${examId}_${resolvedClass}_${trimmedSeat}`;
       try {
         const cached = localStorage.getItem(cacheKey);
         if (cached) {
